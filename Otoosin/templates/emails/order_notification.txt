@@ -47,6 +47,6 @@ Payment status: {{ payment_status }}
 
 VIEW ORDER IN ADMIN
 {{ action_url }}
-Admin access requires authorized staff credentials. Receiving this notification does not grant dashboard access.
+Admin access requires authorized team credentials. Receiving this notification does not grant dashboard access.
 
 This is an automated order notification from O’Toosin Farms.

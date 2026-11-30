@@ -5,7 +5,7 @@ Hello {{ invited_name }},
 
 You have been invited to join the O’Toosin Farms administration team as {{ role_label }}.
 
-Use this secure link to set your password and activate your staff account:
+Use this secure link to set your password and activate your team account:
 {{ action_url }}
 
 Assigned role: {{ role_label }}

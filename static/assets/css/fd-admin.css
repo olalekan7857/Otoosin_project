@@ -601,6 +601,19 @@ html[data-theme="dark"] .fd-auth-context > div {
   text-transform: none;
 }
 
+/* The storefront template hides checkboxes globally. Admin forms use native
+   checkbox inputs inside their labels, so restore them for the whole admin UI. */
+.fd-admin input[type="checkbox"] {
+  display: inline-block;
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  visibility: visible;
+  opacity: 1;
+  accent-color: var(--secondary-color);
+  cursor: pointer;
+}
+
 /* The template hides checkboxes globally; restore the remember control. */
 .fd-admin.fd-admin-login .fd-admin-remember input[type="checkbox"] {
   display: inline-block;

@@ -389,7 +389,7 @@ class StaffRoleAndTeamTests(TestCase):
         self.assertFalse(invited.groups.filter(name="Owner").exists())
 
         login_page = self.client.get("/staff/login/")
-        self.assertContains(login_page, "Your staff account is now active")
+        self.assertContains(login_page, "Your team account is now active")
 
         login = self.client.post(
             "/staff/login/",
@@ -402,7 +402,7 @@ class StaffRoleAndTeamTests(TestCase):
         dashboard = self.client.get("/staff/messages/")
         self.assertContains(
             dashboard,
-            "Your staff account has been activated successfully",
+            "Your team account has been activated successfully",
         )
         self.assertNotContains(
             dashboard, "Your staff account is active. Please sign in."

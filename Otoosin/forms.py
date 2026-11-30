@@ -370,12 +370,10 @@ class ProductVariantForm(forms.ModelForm):
             "If you leave this unticked, the first active option is used."
         )
         self.fields["is_active"].help_text = (
-            "Keep this ticked to sell the option. At least one filled option "
-            "stays active automatically, even if every box is unticked."
+            "Tick to sell this option. At least one option always stays active."
         )
         self.fields["sku"].help_text = (
-            "Optional. Leave blank and we will create a code from the product "
-            "SKU and option name."
+            "Optional. Leave blank and we will create a code automatically."
         )
 
     def _unique_variant_sku(self, base):
@@ -626,8 +624,8 @@ class ProductInventoryForm(forms.Form):
             "Choose what customers see on the product card right now."
         )
         self.fields["track_stock"].help_text = (
-            "Turn this on to count exact quantities for the default selling "
-            "option. Leave it off for made-to-order or untracked items."
+            "Turn this on to count exact quantities for the main selling option. "
+            "Leave it off for made-to-order or untracked items."
         )
         self.fields["quantity_available"].help_text = (
             "How many units are currently in stock. Only used when stock "
@@ -798,7 +796,7 @@ STAFF_ROLE_CHOICES = [
     ),
     (
         StaffInvitation.Role.FULFILMENT,
-        "Fulfilment — view orders and update permitted fulfilment statuses",
+        "Order team — view orders and update order statuses",
     ),
 ]
 
@@ -863,8 +861,8 @@ class StaffInviteForm(forms.Form):
         help_text=(
             "Owner can manage everything including team members. Manager manages the "
             "catalogue, settings and enquiries. Support only handles enquiries. "
-            "Fulfilment can view orders and update permitted order statuses "
-            "without catalogue, settings or payment powers."
+            "Order team can view orders and update their status, without catalogue, "
+            "settings or payment powers."
         ),
     )
 
@@ -938,7 +936,8 @@ class SiteConfigurationForm(forms.ModelForm):
         )
         self.fields["delivery_cutoff_note"].label = "Delivery timing note"
         self.fields["delivery_cutoff_note"].help_text = (
-            "Optional short note about delivery timing. This is saved for your reference."
+            "Optional short note about delivery timing. It is shown to customers "
+            "at checkout."
         )
 
     def clean_contact_phone(self):

@@ -13,14 +13,14 @@
 
 {% block admin_content %}
 <div class="fd-dash-head">
-    <p class="fd-dash-lead">Review what customers see for every product and update stock for each product’s default selling option.</p>
+    <p class="fd-dash-lead">Review what customers see for every product and update stock for its main selling option.</p>
 </div>
 
 <section class="fd-dash-section" aria-labelledby="fd-inv-overview-title">
     <div class="fd-prod-head">
         <div class="fd-prod-head-text">
             <h2 id="fd-inv-overview-title">Stock overview</h2>
-            <p class="fd-dash-lead">Availability is what customers see. Stock tracking is optional and applies to the default selling option.</p>
+            <p class="fd-dash-lead">Availability is what customers see. Stock tracking is optional and applies to the main selling option.</p>
         </div>
         <a href="{% url 'Otoosin:staff_products' %}" class="vs-btn fd-dash-btn"><i class="fas fa-box" aria-hidden="true"></i>Products</a>
     </div>
@@ -104,7 +104,7 @@
                             {% if form.availability_status.help_text %}<p class="fd-dash-hint">{{ form.availability_status.help_text }}</p>{% endif %}
                         </div>
                         <div class="fd-field">
-                            <label class="fd-admin-check-row" for="{{ form.track_stock.id_for_label }}">{{ form.track_stock }} <span><strong>Track stock{% if variant %} for this selling option ({{ variant.label }}){% endif %}</strong><small>{{ form.track_stock.help_text }}</small></span></label>
+                            <label class="fd-admin-check-row" for="{{ form.track_stock.id_for_label }}">{{ form.track_stock }} <span><strong>Track stock{% if variant %} ({{ variant.label }}){% endif %}</strong><small>{{ form.track_stock.help_text }}</small></span></label>
                         </div>
                     </div>
                     <div class="fd-edit-grid">

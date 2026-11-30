@@ -18,6 +18,14 @@
 
 <form id="fd-ed-form" method="post" enctype="multipart/form-data" autocomplete="off" novalidate>
     {% csrf_token %}
+    <div hidden aria-hidden="true">
+        {{ form.sku.as_hidden }}
+        {{ form.price_basis.as_hidden }}
+        {{ form.cut.as_hidden }}
+        {{ form.badge.as_hidden }}
+        {{ form.meta_title.as_hidden }}
+        {{ form.meta_description.as_hidden }}
+    </div>
 
     {% if form.errors or variant_formset.non_form_errors or image_formset.non_form_errors or variant_formset.errors or image_formset.errors %}
     <div class="fd-admin-notice is-error" role="alert">
@@ -155,53 +163,6 @@
                 {% for error in form.is_featured.errors %}<span class="fd-field-error">{{ error }}</span>{% endfor %}
             </div>
         </div>
-    </section>
-
-    <section class="fd-dash-section" aria-labelledby="fd-ed-more-title">
-        <details class="fd-edit-more"{% if form.sku.value or form.price_basis.value or form.cut.value or form.badge.value or form.meta_title.value or form.meta_description.value or form.sku.errors or form.price_basis.errors or form.cut.errors or form.badge.errors or form.meta_title.errors or form.meta_description.errors %} open{% endif %}>
-            <summary id="fd-ed-more-title">More options (optional){% if form.sku.value or form.price_basis.value or form.cut.value or form.badge.value or form.meta_title.value or form.meta_description.value %} <span class="fd-edit-more-saved">saved values loaded</span>{% endif %}</summary>
-            <p class="fd-dash-hint">Saved values are already filled in below. Leave a field blank only if you want to clear it; product code and price basis are generated when blank.</p>
-            <div class="fd-edit-grid">
-                <div class="fd-field">
-                    <label for="{{ form.sku.id_for_label }}">Product code (SKU)</label>
-                    {{ form.sku }}
-                    {% if form.sku.help_text %}<p class="fd-dash-hint">{{ form.sku.help_text }}</p>{% endif %}
-                    {% for error in form.sku.errors %}<span class="fd-field-error">{{ error }}</span>{% endfor %}
-                </div>
-                <div class="fd-field">
-                    <label for="{{ form.price_basis.id_for_label }}">Price basis</label>
-                    {{ form.price_basis }}
-                    {% if form.price_basis.help_text %}<p class="fd-dash-hint">{{ form.price_basis.help_text }}</p>{% endif %}
-                    {% for error in form.price_basis.errors %}<span class="fd-field-error">{{ error }}</span>{% endfor %}
-                </div>
-            </div>
-            <div class="fd-edit-grid">
-                <div class="fd-field">
-                    <label for="{{ form.cut.id_for_label }}">Cut or pack detail</label>
-                    {{ form.cut }}
-                    {% if form.cut.help_text %}<p class="fd-dash-hint">{{ form.cut.help_text }}</p>{% endif %}
-                    {% for error in form.cut.errors %}<span class="fd-field-error">{{ error }}</span>{% endfor %}
-                </div>
-                <div class="fd-field">
-                    <label for="{{ form.badge.id_for_label }}">Card badge</label>
-                    {{ form.badge }}
-                    {% if form.badge.help_text %}<p class="fd-dash-hint">{{ form.badge.help_text }}</p>{% endif %}
-                    {% for error in form.badge.errors %}<span class="fd-field-error">{{ error }}</span>{% endfor %}
-                </div>
-            </div>
-            <div class="fd-field">
-                <label for="{{ form.meta_title.id_for_label }}">Search title</label>
-                {{ form.meta_title }}
-                {% if form.meta_title.help_text %}<p class="fd-dash-hint">{{ form.meta_title.help_text }}</p>{% endif %}
-                {% for error in form.meta_title.errors %}<span class="fd-field-error">{{ error }}</span>{% endfor %}
-            </div>
-            <div class="fd-field">
-                <label for="{{ form.meta_description.id_for_label }}">Search description</label>
-                {{ form.meta_description }}
-                {% if form.meta_description.help_text %}<p class="fd-dash-hint">{{ form.meta_description.help_text }}</p>{% endif %}
-                {% for error in form.meta_description.errors %}<span class="fd-field-error">{{ error }}</span>{% endfor %}
-            </div>
-        </details>
     </section>
 
     <section class="fd-dash-section fd-edit-actions" aria-label="Editor actions">

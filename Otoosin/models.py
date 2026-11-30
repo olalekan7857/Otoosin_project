@@ -1058,7 +1058,7 @@ class StaffInvitation(models.Model):
     class Role(models.TextChoices):
         OWNER = "owner", "Owner"
         MANAGER = "manager", "Manager"
-        FULFILMENT = "fulfilment", "Fulfilment"
+        FULFILMENT = "fulfilment", "Order team"
         SUPPORT = "support", "Support"
 
     user = models.ForeignKey(

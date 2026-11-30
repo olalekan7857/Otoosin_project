@@ -1,4 +1,4 @@
-"""Branded transactional emails for staff invitations and password resets.
+"""Branded transactional emails for team invitations and password resets.
 
 The provider lives in ``email_service``; this module only builds the message
 content so templates can be tested and changed independently of Resend.
@@ -117,7 +117,7 @@ def staff_password_reset_email(user, reset_url):
         "emails/staff_password_reset.txt",
         context,
     )
-    message["subject"] = "Reset your O’Toosin Farms staff password"
+    message["subject"] = "Reset your O’Toosin Farms password"
     return message
 
 
@@ -130,7 +130,7 @@ def _order_admin_url(order):
 
 
 def order_notification_email(order):
-    """Build the branded paid-order notification sent to configured staff."""
+    """Build the branded paid-order notification sent to configured team."""
     paid_payment = (
         order.payments.filter(
             status=Payment.Status.PAID, verified_at__isnull=False

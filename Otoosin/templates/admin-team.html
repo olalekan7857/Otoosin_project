@@ -26,7 +26,7 @@
             <li><strong>Owner</strong><span>Full access: team, catalogue, inventory, delivery, settings and enquiries.</span></li>
             <li><strong>Manager</strong><span>Catalogue, inventory, delivery, settings and enquiries. Cannot manage the team.</span></li>
             <li><strong>Support</strong><span>Enquiries only: read, update status and add internal notes.</span></li>
-            <li><strong>Fulfilment</strong><span>Orders only: view orders and update the permitted fulfilment statuses.</span></li>
+            <li><strong>Order team</strong><span>Orders only: view orders and update their status.</span></li>
         </ul>
     </div>
     {% if resend_uses_test_sender %}
@@ -128,7 +128,7 @@
                             <option value="{{ value }}"{% if value == row.role %} selected{% endif %}>{{ label }}</option>
                             {% endfor %}
                         </select>
-                        <p class="fd-team-role-help">Each role option includes its access summary. Owner has full access; Manager cannot manage the team; Support handles enquiries only; Fulfilment handles orders only.</p>
+                        <p class="fd-team-role-help">Each role option includes its access summary. Owner has full access; Manager cannot manage the team; Support handles enquiries only; Order team handles orders only.</p>
                     </div>
                     <button type="submit" class="fd-ghost-btn fd-dash-btn">Update role</button>
                 </form>

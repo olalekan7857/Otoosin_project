@@ -120,6 +120,7 @@ def checkout(request):
             "cutoff_time": cutoff.strftime("%I:%M %p").lstrip("0")
             if cutoff
             else "",
+            "cutoff_note": (config.delivery_cutoff_note or "").strip(),
             **seo_context(
                 title="Checkout | O’TOOSIN Farms",
                 description="Complete your O’Toosin Farms order.",

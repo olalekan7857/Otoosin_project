@@ -155,7 +155,7 @@
                                     <p class="oto-receive-note"><i class="fas fa-info-circle" aria-hidden="true"></i><span id="oto-park-detail">Park delivery is available to approved destinations. Delivery arrangements and any applicable park charge depend on the selected destination.</span></p>
                                 </div>
 
-                                <p class="oto-receive-note oto-delivery-cutoff"><i class="far fa-clock" aria-hidden="true"></i><span><strong>Delivery timing:</strong> Orders placed after {% if cutoff_time %}{{ cutoff_time }}{% else %}the daily cut-off{% endif %} will be delivered the next day. Expected date shown at checkout: {{ expected_delivery_date|date:"j M Y" }}.</span></p>
+                                <p class="oto-receive-note oto-delivery-cutoff"><i class="far fa-clock" aria-hidden="true"></i><span><strong>Delivery timing:</strong> Orders placed after {% if cutoff_time %}{{ cutoff_time }}{% else %}the daily cut-off{% endif %} will be delivered the next day. Expected date shown at checkout: {{ expected_delivery_date|date:"j M Y" }}.{% if cutoff_note %} {{ cutoff_note }}{% endif %}</span></p>
                             </fieldset>
 
                             <fieldset class="fd-checkout-card oto-checkout-card oto-receive-panel" id="oto-pickup-panel" hidden>

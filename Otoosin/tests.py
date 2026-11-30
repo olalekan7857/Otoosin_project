@@ -556,8 +556,9 @@ class ProductAdminTests(TestCase):
         ):
             self.assertContains(response, value)
         self.assertContains(response, "Saved product details are already loaded")
-        self.assertContains(response, 'class="fd-edit-more" open')
-        self.assertContains(response, "Saved variant code")
+        self.assertContains(response, 'type="hidden" name="sku" value="SHOW-001"')
+        self.assertContains(response, 'type="hidden" name="cut" value="Bone-in"')
+        self.assertNotContains(response, "More options (optional)")
         self.assertContains(response, "Replace photo (optional)")
         self.assertContains(response, 'name="images-TOTAL_FORMS" value="1"')
         self.assertContains(response, 'name="images-0-image"')
