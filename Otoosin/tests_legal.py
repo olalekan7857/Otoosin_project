@@ -3,6 +3,7 @@ from django.contrib.auth.models import Group
 from django.db import IntegrityError
 from django.test import TestCase
 
+from .legal import parse_legal_body
 from .models import AuditEvent, LegalDocument, LegalSection
 from .permissions import provision_staff_roles
 
@@ -26,47 +27,40 @@ class LegalDocumentTests(TestCase):
         )
         self.support.groups.add(Group.objects.get(name="Support"))
 
-    def _payload(self, document, sections, *, published=True, title=None):
+    def _payload(self, document, body, *, published=True, title=None):
         prefix = f"document-{document.slug}"
-        section_prefix = f"sections-{document.slug}"
         data = {
             "document": document.slug,
             f"{prefix}-title": title or document.title,
             f"{prefix}-eyebrow": document.eyebrow,
             f"{prefix}-intro": document.intro,
-            f"{prefix}-lead": document.lead,
-            f"{section_prefix}-TOTAL_FORMS": str(len(sections)),
-            f"{section_prefix}-INITIAL_FORMS": str(
-                len([section for section in sections if section.get("id")])
-            ),
-            f"{section_prefix}-MIN_NUM_FORMS": "0",
-            f"{section_prefix}-MAX_NUM_FORMS": "1000",
+            f"{prefix}-body": body,
         }
         if published:
             data[f"{prefix}-is_published"] = "on"
-        for index, section in enumerate(sections):
-            key = f"{section_prefix}-{index}"
-            if section.get("id"):
-                data[f"{key}-id"] = str(section["id"])
-            data[f"{key}-sort_order"] = str(index)
-            data[f"{key}-title"] = section.get("title", "")
-            data[f"{key}-content"] = section.get("content", "")
-            if section.get("is_callout"):
-                data[f"{key}-is_callout"] = "on"
-            if section.get("delete"):
-                data[f"{key}-DELETE"] = "on"
         return data
 
     def _sections(self, document):
         return [
             {
-                "id": section.pk,
                 "title": section.title,
                 "content": section.content,
                 "is_callout": section.is_callout,
             }
             for section in document.sections.order_by("sort_order", "pk")
         ]
+
+    def _body(self, document, sections=None, lead=None):
+        parts = []
+        lead = document.lead if lead is None else lead
+        if lead.strip():
+            parts.append(lead.strip())
+        for index, section in enumerate(
+            sections if sections is not None else self._sections(document),
+            start=1,
+        ):
+            parts.append(f"{index}. {section['title']}\n\n{section['content']}")
+        return "\n\n".join(parts)
 
     def test_initial_documents_are_plain_text_and_keep_their_content(self):
         privacy = LegalDocument.objects.get(slug=LegalDocument.Slug.PRIVACY)
@@ -82,6 +76,14 @@ class LegalDocumentTests(TestCase):
         self.assertContains(response, "Scope of this policy")
         self.assertContains(response, "1. Scope of this policy")
         self.assertContains(self.client.get("/terms/"), "About these terms")
+
+    def test_admin_page_prefills_one_body_from_existing_sections(self):
+        self.client.force_login(self.manager)
+        response = self.client.get("/staff/legal/")
+        self.assertContains(response, 'name="document-privacy-body"')
+        self.assertContains(response, "1. Scope of this policy")
+        self.assertContains(response, "<textarea")
+        self.assertNotContains(response, "sections-privacy-TOTAL_FORMS")
 
     def test_terms_title_is_not_double_escaped(self):
         self.client.force_login(self.manager)
@@ -99,7 +101,7 @@ class LegalDocumentTests(TestCase):
         self.client.force_login(self.support)
         self.assertEqual(self.client.get("/staff/legal/").status_code, 403)
 
-    def test_authorized_staff_can_update_a_subsection(self):
+    def test_authorized_staff_can_update_a_section_in_the_body(self):
         self.client.force_login(self.manager)
         privacy = LegalDocument.objects.get(slug="privacy")
         sections = self._sections(privacy)
@@ -109,7 +111,7 @@ class LegalDocumentTests(TestCase):
             "/staff/legal/",
             self._payload(
                 privacy,
-                sections,
+                self._body(privacy, sections),
                 title="Updated Privacy Policy",
             ),
         )
@@ -121,6 +123,7 @@ class LegalDocumentTests(TestCase):
             privacy.sections.get(anchor="scope").content,
             "The updated privacy subsection.",
         )
+        self.assertEqual(privacy.sections.count(), len(sections))
         page = self.client.get("/privacy/")
         self.assertContains(page, "The updated privacy subsection.")
         self.assertContains(page, "1. Scope of this policy")
@@ -129,6 +132,22 @@ class LegalDocumentTests(TestCase):
                 action="legal_document_updated",
                 target_id=str(privacy.pk),
             ).exists()
+        )
+
+    def test_body_preamble_becomes_the_document_lead(self):
+        self.client.force_login(self.manager)
+        privacy = LegalDocument.objects.get(slug="privacy")
+        body = "A refreshed opening paragraph.\n\n1. Scope of this policy\n\nContent."
+
+        response = self.client.post("/staff/legal/", self._payload(privacy, body))
+
+        self.assertRedirects(response, "/staff/legal/#legal-privacy")
+        privacy.refresh_from_db()
+        self.assertEqual(privacy.lead, "A refreshed opening paragraph.")
+        self.assertEqual(privacy.sections.count(), 1)
+        self.assertContains(
+            self.client.get("/privacy/"),
+            "A refreshed opening paragraph.",
         )
 
     def test_sections_can_be_added_and_removed_without_breaking_numbering(self):
@@ -143,7 +162,8 @@ class LegalDocumentTests(TestCase):
         )
 
         response = self.client.post(
-            "/staff/legal/", self._payload(privacy, sections)
+            "/staff/legal/",
+            self._payload(privacy, self._body(privacy, sections)),
         )
         self.assertRedirects(response, "/staff/legal/#legal-privacy")
         new_section = privacy.sections.get(title="New owner-approved section")
@@ -154,9 +174,9 @@ class LegalDocumentTests(TestCase):
 
         sections = self._sections(privacy)
         first_title = sections[1]["title"]
-        sections[0]["delete"] = True
         response = self.client.post(
-            "/staff/legal/", self._payload(privacy, sections)
+            "/staff/legal/",
+            self._payload(privacy, self._body(privacy, sections[1:])),
         )
         self.assertRedirects(response, "/staff/legal/#legal-privacy")
         self.assertFalse(privacy.sections.filter(anchor="scope").exists())
@@ -166,12 +186,12 @@ class LegalDocumentTests(TestCase):
     def test_sections_can_be_reordered(self):
         self.client.force_login(self.manager)
         privacy = LegalDocument.objects.get(slug="privacy")
-        sections = self._sections(privacy)
-        last_title = sections[-1]["title"]
-        sections.reverse()
+        sections = list(reversed(self._sections(privacy)))
+        last_title = sections[0]["title"]
 
         response = self.client.post(
-            "/staff/legal/", self._payload(privacy, sections)
+            "/staff/legal/",
+            self._payload(privacy, self._body(privacy, sections)),
         )
         self.assertRedirects(response, "/staff/legal/#legal-privacy")
         page = self.client.get("/privacy/")
@@ -181,6 +201,19 @@ class LegalDocumentTests(TestCase):
             last_title,
         )
 
+    def test_existing_anchors_are_preserved_when_content_changes(self):
+        self.client.force_login(self.manager)
+        privacy = LegalDocument.objects.get(slug="privacy")
+        sections = self._sections(privacy)
+        sections[0]["content"] = "Changed but still the same section."
+
+        self.client.post(
+            "/staff/legal/",
+            self._payload(privacy, self._body(privacy, sections)),
+        )
+
+        self.assertTrue(privacy.sections.filter(anchor="scope").exists())
+
     def test_unpublished_document_is_not_exposed(self):
         self.client.force_login(self.manager)
         privacy = LegalDocument.objects.get(slug="privacy")
@@ -189,7 +222,11 @@ class LegalDocumentTests(TestCase):
 
         response = self.client.post(
             "/staff/legal/",
-            self._payload(privacy, sections, published=False),
+            self._payload(
+                privacy,
+                self._body(privacy, sections),
+                published=False,
+            ),
         )
         self.assertRedirects(response, "/staff/legal/#legal-privacy")
         privacy.refresh_from_db()
@@ -219,7 +256,8 @@ class LegalDocumentTests(TestCase):
         sections[0]["content"] = '<script>alert(1)</script>'
 
         self.client.post(
-            "/staff/legal/", self._payload(privacy, sections)
+            "/staff/legal/",
+            self._payload(privacy, self._body(privacy, sections)),
         )
         page = self.client.get("/privacy/")
         self.assertContains(page, "&lt;script&gt;alert(1)&lt;/script&gt;")
@@ -256,8 +294,44 @@ class LegalDocumentTests(TestCase):
         privacy = LegalDocument.objects.get(slug="privacy")
         sections = self._sections(privacy)
         sections[1]["content"] = "A changed paragraph for the live page."
-        self.client.post("/staff/legal/", self._payload(privacy, sections))
+        self.client.post(
+            "/staff/legal/",
+            self._payload(privacy, self._body(privacy, sections)),
+        )
         self.assertContains(
             self.client.get("/privacy/"),
             "A changed paragraph for the live page.",
         )
+
+
+class LegalBodyParserTests(TestCase):
+    def test_numbers_split_sections_and_leading_text_is_the_lead(self):
+        lead, sections = parse_legal_body(
+            "Intro here\n\n1. Scope\n\nHello\n\n2. Info\n\nWorld"
+        )
+        self.assertEqual(lead, "Intro here")
+        self.assertEqual(
+            sections,
+            [
+                {"title": "Scope", "content": "Hello"},
+                {"title": "Info", "content": "World"},
+            ],
+        )
+
+    def test_markdown_headings_are_also_supported(self):
+        lead, sections = parse_legal_body(
+            "Opening\n\n## First heading\n\nOne\n\n### Second heading\n\nTwo"
+        )
+        self.assertEqual(lead, "Opening")
+        self.assertEqual(
+            [section["title"] for section in sections],
+            ["First heading", "Second heading"],
+        )
+
+    def test_numbers_out_of_order_are_left_as_body_text(self):
+        lead, sections = parse_legal_body(
+            "Intro\n\n1. First\n\nOne\n\n3. Not a heading\n\nThree"
+        )
+        self.assertEqual(lead, "Intro")
+        self.assertEqual(len(sections), 1)
+        self.assertIn("3. Not a heading", sections[0]["content"])

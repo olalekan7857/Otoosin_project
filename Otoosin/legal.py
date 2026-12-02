@@ -133,3 +133,78 @@ def render_legal_text(value):
                 parts.append(f"<p>{body}</p>")
 
     return mark_safe("".join(parts))
+
+
+# Heading conventions accepted by the single-textarea legal editor:
+#   "1. Scope of this policy" / "1) Scope"  (numbers must run in order)
+#   "## Scope of this policy"
+_MARKDOWN_HEADING_RE = re.compile(r"^#{1,6}\s+(.+?)\s*#*\s*$")
+_NUMBERED_HEADING_RE = re.compile(r"^(\d{1,3})[.)]\s+(.+?)\s*$")
+_HEADING_NUMBER_RE = re.compile(r"^\d{1,3}[.)]\s*")
+
+
+def _normalise_heading_title(value):
+    return _HEADING_NUMBER_RE.sub("", (value or "").strip()).strip()
+
+
+def _trim_blank_lines(lines):
+    while lines and not lines[0].strip():
+        lines.pop(0)
+    while lines and not lines[-1].strip():
+        lines.pop()
+    return "\n".join(lines)
+
+
+def parse_legal_body(value):
+    """Split one admin-written policy body into a lead and numbered sections.
+
+    Numbered headings must appear in order (1, 2, 3, ...) and should start on
+    a fresh paragraph. Markdown-style ``## Heading`` lines are always treated
+    as section headings. Everything before the first heading becomes the
+    document lead.
+    """
+    text = (value or "").replace("\r\n", "\n").replace("\r", "\n")
+    lines = text.split("\n")
+    preamble = []
+    sections = []
+
+    for index, raw_line in enumerate(lines):
+        line = raw_line.rstrip()
+        stripped = line.strip()
+        title = None
+
+        markdown = _MARKDOWN_HEADING_RE.match(stripped)
+        if markdown:
+            title = markdown.group(1)
+        else:
+            numbered = _NUMBERED_HEADING_RE.match(stripped)
+            previous_blank = index == 0 or not lines[index - 1].strip()
+            expected_number = len(sections) + 1
+            if (
+                numbered
+                and previous_blank
+                and int(numbered.group(1)) == expected_number
+            ):
+                title = numbered.group(2)
+
+        if title:
+            clean_title = _normalise_heading_title(title)
+            if clean_title:
+                sections.append({"title": clean_title, "lines": []})
+                continue
+
+        if sections:
+            sections[-1]["lines"].append(line)
+        else:
+            preamble.append(line)
+
+    return (
+        _trim_blank_lines(preamble),
+        [
+            {
+                "title": section["title"],
+                "content": _trim_blank_lines(section["lines"]),
+            }
+            for section in sections
+        ],
+    )

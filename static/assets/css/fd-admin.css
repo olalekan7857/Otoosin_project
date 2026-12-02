@@ -5432,3 +5432,34 @@ html[data-theme="dark"] .fd-dash-card-icon {
     gap: 5px;
   }
 }
+
+/* Delete confirmation actions: two equal buttons share one row on desktop,
+   then stack full-width on mobile. */
+.fd-admin .fd-modal-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  align-items: stretch;
+}
+
+.fd-admin .fd-modal-actions > * {
+  width: 100%;
+  min-width: 0;
+  margin: 0;
+}
+
+.fd-admin .fd-modal-actions .vs-btn,
+.fd-admin .fd-modal-actions .fd-ghost-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-height: 44px;
+  text-align: center;
+}
+
+@media (max-width: 575.98px) {
+  .fd-admin .fd-modal-actions {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

@@ -7,15 +7,15 @@
 {% block topbar_context %}Farm admin &middot; public policy content{% endblock %}
 
 {% block extra_css %}
-<link rel="stylesheet" href="{% static 'assets/css/fd-admin-settings.css' %}?v=1.4">
-<link rel="stylesheet" href="{% static 'assets/css/fd-admin-legal.css' %}?v=1.2">
+<link rel="stylesheet" href="{% static 'assets/css/fd-admin-settings.css' %}?v=1.5">
+<link rel="stylesheet" href="{% static 'assets/css/fd-admin-legal.css' %}?v=2.1">
 {% endblock %}
 
 {% block admin_content %}
 <div class="fd-dash-head fd-settings-page-head">
     <div class="fd-settings-page-head-text">
         <p class="fd-settings-eyebrow"><i class="fas fa-balance-scale" aria-hidden="true"></i>Legal &amp; Policies</p>
-        <p class="fd-dash-lead">Edit the wording shown on the public policy pages. The storefront layout and styling stay in place; only the text below is replaced. Owner and Manager roles can edit this page.</p>
+        <p class="fd-dash-lead">Edit the full Privacy Policy and Terms &amp; Conditions as plain text. Headings are detected and numbered automatically on the public pages. The storefront layout and styling stay in place.</p>
     </div>
 </div>
 
@@ -44,124 +44,55 @@
         <span class="fd-dash-pill {% if item.document.is_published %}is-ok{% else %}is-muted{% endif %}">{{ item.document.is_published|yesno:"Published,Draft" }}</span>
     </div>
 
-    <form method="post" class="fd-settings-form fd-legal-form" data-legal-form>
+    <form method="post" class="fd-settings-form fd-legal-form">
         {% csrf_token %}
         <input type="hidden" name="document" value="{{ item.document.slug }}">
-        {{ item.section_formset.management_form }}
 
         {% if item.document_form.non_field_errors %}
         <div class="fd-admin-notice is-error" role="alert">{% for error in item.document_form.non_field_errors %}{{ error }}{% endfor %}</div>
         {% endif %}
-        {% if item.section_formset.non_form_errors %}
-        <div class="fd-admin-notice is-error" role="alert">{% for error in item.section_formset.non_form_errors %}{{ error }}{% endfor %}</div>
-        {% endif %}
 
         <div class="fd-settings-grid">
-            {% for field in item.document_form %}
-            <div class="fd-field{% if field.name == 'intro' or field.name == 'lead' %} fd-field-full{% endif %}{% if field.name == 'is_published' %} fd-legal-publish-field{% endif %}">
-                <label for="{{ field.id_for_label }}">
-                    {{ field.label }}
-                    {% if field.field.required %}<span class="fd-required" aria-hidden="true">*</span>{% endif %}
-                </label>
-                {{ field }}
-                {% if field.help_text %}<p class="fd-dash-hint">{{ field.help_text }}</p>{% endif %}
-                {% for error in field.errors %}<span class="fd-field-error">{{ error }}</span>{% endfor %}
+            <div class="fd-field">
+                <label for="{{ item.document_form.title.id_for_label }}">Page title <span class="fd-required" aria-hidden="true">*</span></label>
+                {{ item.document_form.title }}
+                {% for error in item.document_form.title.errors %}<span class="fd-field-error">{{ error }}</span>{% endfor %}
             </div>
-            {% endfor %}
+            <div class="fd-field">
+                <label for="{{ item.document_form.eyebrow.id_for_label }}">{{ item.document_form.eyebrow.label }}</label>
+                {{ item.document_form.eyebrow }}
+                {% for error in item.document_form.eyebrow.errors %}<span class="fd-field-error">{{ error }}</span>{% endfor %}
+            </div>
+            <div class="fd-field fd-field-full">
+                <label for="{{ item.document_form.intro.id_for_label }}">{{ item.document_form.intro.label }}</label>
+                {{ item.document_form.intro }}
+                <p class="fd-dash-hint">{{ item.document_form.intro.help_text }}</p>
+                {% for error in item.document_form.intro.errors %}<span class="fd-field-error">{{ error }}</span>{% endfor %}
+            </div>
+            <div class="fd-field fd-legal-publish-field">
+                <label for="{{ item.document_form.is_published.id_for_label }}">{{ item.document_form.is_published }} {{ item.document_form.is_published.label }}</label>
+                <p class="fd-dash-hint">{{ item.document_form.is_published.help_text }}</p>
+                {% for error in item.document_form.is_published.errors %}<span class="fd-field-error">{{ error }}</span>{% endfor %}
+            </div>
         </div>
 
-        <div class="fd-legal-subsections">
-            <div class="fd-notify-list-head">
-                <div>
-                    <h3>Sections</h3>
-                    <p class="fd-dash-hint">Sections are numbered automatically on the public page. Use the arrows to reorder and the remove control to delete a section.</p>
-                </div>
-            </div>
+        <div class="fd-field fd-field-full fd-legal-body-field">
+            <label for="{{ item.document_form.body.id_for_label }}">{% if item.document.slug == "terms" %}Terms &amp; Conditions content{% else %}Policy content{% endif %} <span class="fd-required" aria-hidden="true">*</span></label>
+            {{ item.document_form.body }}
+            <p class="fd-dash-hint">{{ item.document_form.body.help_text }}</p>
+            {% for error in item.document_form.body.errors %}<span class="fd-field-error">{{ error }}</span>{% endfor %}
+        </div>
 
-            <div class="fd-legal-format-help">
-                <p class="fd-legal-format-title"><i class="fas fa-circle-info" aria-hidden="true"></i>How to format section text</p>
-                <p class="fd-dash-hint">Plain text is fine. Use these simple rules when you need extra formatting.</p>
-                <ul>
-                    <li>Leave a blank line between paragraphs.</li>
-                    <li>Start a line with <code>- </code> to make a bullet.</li>
-                    <li>Put <code>**two asterisks**</code> around words to make them bold.</li>
-                    <li>Write a link as <code>[link text](/contact/)</code>.</li>
-                    <li>Tick <strong>Show as a highlighted contact panel</strong> to place the section inside a highlighted panel.</li>
-                </ul>
-            </div>
-
-            <div class="fd-legal-section-list" data-section-list>
-                {% for section_form in item.section_formset %}
-                <article class="fd-legal-subsection" data-section>
-                    {{ section_form.id }}
-                    {{ section_form.sort_order }}
-                    <div class="fd-legal-section-toolbar">
-                        <span class="fd-legal-section-number" data-section-number aria-hidden="true">{{ forloop.counter }}</span>
-                        <div class="fd-legal-section-tools">
-                            <button type="button" class="fd-legal-tool" data-move="up" data-label="Move up" aria-label="Move section up"><i class="fas fa-arrow-up" aria-hidden="true"></i></button>
-                            <button type="button" class="fd-legal-tool" data-move="down" data-label="Move down" aria-label="Move section down"><i class="fas fa-arrow-down" aria-hidden="true"></i></button>
-                            <button type="button" class="fd-legal-tool is-danger" data-remove-section data-label="Remove" aria-label="Remove this section"><i class="fas fa-trash" aria-hidden="true"></i></button>
-                            <label class="fd-legal-delete-input" hidden>{{ section_form.DELETE }}</label>
-                        </div>
-                    </div>
-
-                    {% for error in section_form.non_field_errors %}
-                    <div class="fd-admin-notice is-error" role="alert">{{ error }}</div>
-                    {% endfor %}
-
-                    <div class="fd-legal-section-body">
-                        <div class="fd-field">
-                            <label for="{{ section_form.title.id_for_label }}">Section heading <span class="fd-required" aria-hidden="true">*</span></label>
-                            {{ section_form.title }}
-                            {% for error in section_form.title.errors %}<span class="fd-field-error">{{ error }}</span>{% endfor %}
-                        </div>
-                        <div class="fd-field fd-field-full">
-                            <label for="{{ section_form.content.id_for_label }}">Section text <span class="fd-required" aria-hidden="true">*</span></label>
-                            {{ section_form.content }}
-                            {% if section_form.content.help_text %}<p class="fd-dash-hint">{{ section_form.content.help_text }}</p>{% endif %}
-                            {% for error in section_form.content.errors %}<span class="fd-field-error">{{ error }}</span>{% endfor %}
-                        </div>
-                        <div class="fd-field fd-field-full fd-legal-callout-field">
-                            <label for="{{ section_form.is_callout.id_for_label }}">{{ section_form.is_callout }} {{ section_form.is_callout.label }}</label>
-                            <p class="fd-dash-hint">{{ section_form.is_callout.help_text }}</p>
-                            {% for error in section_form.is_callout.errors %}<span class="fd-field-error">{{ error }}</span>{% endfor %}
-                        </div>
-                    </div>
-                </article>
-                {% endfor %}
-            </div>
-
-            <template data-empty-section>
-                <article class="fd-legal-subsection" data-section>
-                    {{ item.section_formset.empty_form.id }}
-                    {{ item.section_formset.empty_form.sort_order }}
-                    <div class="fd-legal-section-toolbar">
-                        <span class="fd-legal-section-number" data-section-number aria-hidden="true"></span>
-                        <div class="fd-legal-section-tools">
-                            <button type="button" class="fd-legal-tool" data-move="up" data-label="Move up" aria-label="Move section up"><i class="fas fa-arrow-up" aria-hidden="true"></i></button>
-                            <button type="button" class="fd-legal-tool" data-move="down" data-label="Move down" aria-label="Move section down"><i class="fas fa-arrow-down" aria-hidden="true"></i></button>
-                            <button type="button" class="fd-legal-tool is-danger" data-remove-section data-label="Remove" aria-label="Remove this section"><i class="fas fa-trash" aria-hidden="true"></i></button>
-                            <label class="fd-legal-delete-input" hidden>{{ item.section_formset.empty_form.DELETE }}</label>
-                        </div>
-                    </div>
-                    <div class="fd-legal-section-body">
-                        <div class="fd-field">
-                            <label for="{{ item.section_formset.empty_form.title.id_for_label }}">Section heading <span class="fd-required" aria-hidden="true">*</span></label>
-                            {{ item.section_formset.empty_form.title }}
-                        </div>
-                        <div class="fd-field fd-field-full">
-                            <label for="{{ item.section_formset.empty_form.content.id_for_label }}">Section text <span class="fd-required" aria-hidden="true">*</span></label>
-                            {{ item.section_formset.empty_form.content }}
-                            {% if item.section_formset.empty_form.content.help_text %}<p class="fd-dash-hint">{{ item.section_formset.empty_form.content.help_text }}</p>{% endif %}
-                        </div>
-                        <div class="fd-field fd-field-full fd-legal-callout-field">
-                            <label for="{{ item.section_formset.empty_form.is_callout.id_for_label }}">{{ item.section_formset.empty_form.is_callout }} {{ item.section_formset.empty_form.is_callout.label }}</label>
-                        </div>
-                    </div>
-                </article>
-            </template>
-
-            <button type="button" class="fd-ghost-btn fd-dash-btn fd-legal-add" data-add-section><i class="fas fa-plus" aria-hidden="true"></i>Add section</button>
+        <div class="fd-legal-format-help">
+            <p class="fd-legal-format-title"><i class="fas fa-circle-info" aria-hidden="true"></i>Formatting and headings</p>
+            <ul>
+                <li>Start each section heading on a new line as <code>1. Scope of this policy</code>, then <code>2. Information you may provide</code>, and so on in order.</li>
+                <li>Leave a blank line before every numbered heading. You can also use <code>## Heading</code> instead of a number.</li>
+                <li>Text before the first heading becomes the introductory paragraph on the public page.</li>
+                <li>Leave a blank line between paragraphs. Start a line with <code>- </code> for a bullet.</li>
+                <li>Use <code>**two asterisks**</code> for bold and <code>[link text](/contact/)</code> for a link.</li>
+                <li>A section titled <strong>Contact</strong> is highlighted as a contact panel on the public page.</li>
+            </ul>
         </div>
 
         <div class="fd-settings-actions">
@@ -172,100 +103,4 @@
 {% empty %}
 <div class="fd-admin-notice is-error" role="alert">No legal documents are configured. Run the latest database migrations before editing policy content.</div>
 {% endfor %}
-{% endblock %}
-
-{% block extra_js %}
-<script>
-(function () {
-    document.querySelectorAll('[data-legal-form]').forEach(function (form) {
-        var list = form.querySelector('[data-section-list]');
-        var total = form.querySelector('input[name$="-TOTAL_FORMS"]');
-        var template = form.querySelector('template[data-empty-section]');
-        if (!list || !total || !template) { return; }
-
-        function sync() {
-            var cards = list.querySelectorAll('[data-section]');
-            cards.forEach(function (card, index) {
-                var number = card.querySelector('[data-section-number]');
-                if (number) { number.textContent = index + 1; }
-                var order = card.querySelector('input[name$="-sort_order"]');
-                if (order) { order.value = index; }
-                var remove = card.querySelector('input[name$="-DELETE"]');
-                card.classList.toggle('is-removed', !!(remove && remove.checked));
-            });
-        }
-
-        form.addEventListener('click', function (event) {
-            var add = event.target.closest('[data-add-section]');
-            if (add) {
-                event.preventDefault();
-                var index = parseInt(total.value, 10) || 0;
-                var wrapper = document.createElement('div');
-                wrapper.innerHTML = template.innerHTML.replace(/__prefix__/g, index).trim();
-                var card = wrapper.firstElementChild;
-                list.appendChild(card);
-                total.value = index + 1;
-                sync();
-                var title = card.querySelector('input[name$="-title"]');
-                if (title) { title.focus(); }
-                return;
-            }
-
-            var move = event.target.closest('[data-move]');
-            if (move) {
-                event.preventDefault();
-                var card = move.closest('[data-section]');
-                if (move.getAttribute('data-move') === 'up' && card.previousElementSibling) {
-                    list.insertBefore(card, card.previousElementSibling);
-                } else if (move.getAttribute('data-move') === 'down' && card.nextElementSibling) {
-                    list.insertBefore(card.nextElementSibling, card);
-                }
-                sync();
-                return;
-            }
-
-            var remove = event.target.closest('[data-remove-section]');
-            if (remove) {
-                event.preventDefault();
-                var section = remove.closest('[data-section]');
-                var checkbox = section.querySelector('input[name$="-DELETE"]');
-                if (!checkbox) { return; }
-                if (checkbox.checked) {
-                    checkbox.checked = false;
-                    sync();
-                    return;
-                }
-                var idField = section.querySelector('input[name$="-id"]');
-                var isSaved = !!(idField && idField.value);
-                var headingField = section.querySelector('input[name$="-title"]');
-                var heading = headingField && headingField.value
-                    ? headingField.value.trim()
-                    : "";
-                function markRemoved() {
-                    checkbox.checked = true;
-                    sync();
-                }
-                if (isSaved && window.FdAdminConfirm) {
-                    window.FdAdminConfirm.open({
-                        title: "Remove this section?",
-                        message: "Remove \u201c" + (heading || "this section") +
-                            "\u201d? It will be permanently deleted when you save this policy. This cannot be undone.",
-                        confirmLabel: "Remove section",
-                        onConfirm: markRemoved
-                    });
-                } else {
-                    markRemoved();
-                }
-                return;
-            }
-        });
-
-        list.addEventListener('change', function (event) {
-            if (event.target.matches('input[name$="-DELETE"]')) { sync(); }
-        });
-
-        sync();
-    });
-}());
-</script>
 {% endblock %}

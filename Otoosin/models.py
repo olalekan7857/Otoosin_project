@@ -507,6 +507,7 @@ class LegalDocument(models.Model):
     eyebrow = models.CharField(max_length=120, blank=True)
     intro = models.TextField()
     lead = models.TextField()
+    body = models.TextField(blank=True, default="")
     is_published = models.BooleanField(default=True)
     updated_at = models.DateTimeField(auto_now=True)
 

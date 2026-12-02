@@ -45,6 +45,7 @@ from .cart import (
 )
 from .catalogue import public_products
 from .email_service import send_email
+from .legal import parse_legal_body
 from .notifications import contact_enquiry_received
 from .seo import absolute_url, seo_context
 from .transactional_emails import (
@@ -61,7 +62,6 @@ from .forms import (
     DeliveryLocationForm,
     ImageFormSet,
     LegalDocumentForm,
-    LegalSectionFormSet,
     OrderNotificationRecipientForm,
     OrderStatusUpdateForm,
     PickupLocationForm,
@@ -84,6 +84,7 @@ from .models import (
     DeliveryLocation,
     EmailDelivery,
     LegalDocument,
+    LegalSection,
     Order,
     OrderItem,
     OrderNotificationRecipient,
@@ -1648,11 +1649,54 @@ def _unique_legal_anchor(document, title, exclude_pk=None):
     return anchor
 
 
-def _legal_admin_context(
-    bound_slug=None,
-    bound_document_form=None,
-    bound_section_formset=None,
-):
+def _legal_document_body(document):
+    """Return the one-textarea source for an existing legal document."""
+    if (document.body or "").strip():
+        return document.body
+    parts = []
+    if (document.lead or "").strip():
+        parts.append(document.lead.strip())
+    for index, section in enumerate(document.sections.all(), start=1):
+        parts.append(f"{index}. {section.title}\n\n{section.content.strip()}")
+    return "\n\n".join(parts)
+
+
+def _legal_section_is_callout(title):
+    return (title or "").strip().casefold().startswith("contact")
+
+
+def _sync_legal_sections(document, entries):
+    """Replace a document's sections from parsed textarea headings."""
+    existing = {}
+    for section in document.sections.all():
+        existing.setdefault(section.title.strip().casefold(), section)
+
+    kept = []
+    for index, entry in enumerate(entries):
+        title = entry["title"]
+        content = entry["content"]
+        key = title.strip().casefold()
+        section = existing.pop(key, None)
+        previous_title = section.title if section and section.pk else ""
+        if section is None:
+            section = LegalSection(document=document, anchor="")
+        section.title = title
+        section.content = content
+        section.sort_order = index
+        section.is_callout = _legal_section_is_callout(title)
+        if not section.anchor or previous_title.casefold() != key:
+            section.anchor = _unique_legal_anchor(
+                document,
+                title,
+                exclude_pk=section.pk,
+            )
+        section.save()
+        kept.append(section.pk)
+
+    document.sections.exclude(pk__in=kept).delete()
+
+
+def _legal_admin_context(bound_slug=None, bound_document_form=None):
     documents = {
         document.slug: document
         for document in LegalDocument.objects.prefetch_related("sections")
@@ -1664,21 +1708,16 @@ def _legal_admin_context(
             continue
         if slug == bound_slug:
             document_form = bound_document_form
-            section_formset = bound_section_formset
         else:
             document_form = LegalDocumentForm(
                 instance=document,
                 prefix=f"document-{slug}",
-            )
-            section_formset = LegalSectionFormSet(
-                instance=document,
-                prefix=f"sections-{slug}",
+                initial={"body": _legal_document_body(document)},
             )
         items.append(
             {
                 "document": document,
                 "document_form": document_form,
-                "section_formset": section_formset,
             }
         )
     return {"legal_documents": items}
@@ -1699,62 +1738,28 @@ def staff_legal(request):
             instance=document,
             prefix=f"document-{slug}",
         )
-        section_formset = LegalSectionFormSet(
-            request.POST,
-            instance=document,
-            prefix=f"sections-{slug}",
-        )
-        if document_form.is_valid() and section_formset.is_valid():
+        if document_form.is_valid():
+            lead, entries = parse_legal_body(
+                document_form.cleaned_data.get("body") or ""
+            )
             changed_fields = list(document_form.changed_data)
             with transaction.atomic():
-                document_form.save()
-                entries = []
-                deleted_count = 0
-                changed_sections = 0
-                for form in section_formset.forms:
-                    if not hasattr(form, "cleaned_data"):
-                        continue
-                    if form.cleaned_data.get("DELETE"):
-                        if form.instance.pk:
-                            form.instance.delete()
-                            deleted_count += 1
-                        continue
-                    if not form.instance.pk and not form.has_changed():
-                        continue
-                    if form.has_changed():
-                        changed_sections += 1
-                    entries.append(
-                        (form.cleaned_data.get("sort_order") or 0, form)
-                    )
-
-                entries.sort(key=lambda item: item[0])
-                for index, (_order, form) in enumerate(entries):
-                    section = form.save(commit=False)
-                    section.document = document
-                    if not section.anchor:
-                        section.anchor = _unique_legal_anchor(
-                            document,
-                            section.title,
-                            exclude_pk=section.pk,
-                        )
-                    section.sort_order = index
-                    section.save()
-
-                changes = []
-                if changed_fields:
-                    changes.append("page details updated")
-                if changed_sections:
-                    changes.append(f"{changed_sections} section(s) changed")
-                if deleted_count:
-                    changes.append(f"{deleted_count} section(s) removed")
+                document = document_form.save(commit=False)
+                document.lead = lead
+                document.save()
+                _sync_legal_sections(document, entries)
                 record_audit(
                     actor=request.user,
                     action="legal_document_updated",
                     target=document,
                     summary=(
-                        f"{document.title} updated: " + ", ".join(changes) + "."
-                        if changes
-                        else f"{document.title} saved with no changes."
+                        f"{document.title} updated with "
+                        f"{len(entries)} section(s)."
+                        + (
+                            " Page details changed."
+                            if changed_fields
+                            else ""
+                        )
                     ),
                 )
             messages.success(request, f"{document.title} saved.")
@@ -1768,7 +1773,6 @@ def staff_legal(request):
             _legal_admin_context(
                 bound_slug=slug,
                 bound_document_form=document_form,
-                bound_section_formset=section_formset,
             ),
         )
 

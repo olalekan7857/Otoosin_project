@@ -173,5 +173,6 @@ class StaffAccountDeletionTests(TestCase):
         self.assertNotContains(settings_page, "onsubmit=\"return confirm(")
 
         legal = self.client.get("/staff/legal/")
-        self.assertContains(legal, "data-remove-section")
-        self.assertContains(legal, "FdAdminConfirm")
+        self.assertContains(legal, 'name="document-privacy-body"')
+        self.assertNotContains(legal, "data-remove-section")
+        self.assertNotContains(legal, "FdAdminConfirm")
