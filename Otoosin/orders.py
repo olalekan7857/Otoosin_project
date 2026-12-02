@@ -213,6 +213,28 @@ def restore_stock(order):
         ).update(quantity_available=F("quantity_available") + item.quantity)
 
 
+def reserve_stock(order):
+    """Deduct stock again when a cancelled order is reactivated."""
+    for item in order.items.select_related("variant"):
+        if item.variant_id is None:
+            continue
+        tracked = Inventory.objects.filter(
+            variant_id=item.variant_id, track_stock=True
+        )
+        if not tracked.exists():
+            continue
+        updated = tracked.filter(
+            quantity_available__gte=item.quantity
+        ).update(quantity_available=F("quantity_available") - item.quantity)
+        if not updated:
+            raise CheckoutError(
+                f"{item.product_name} no longer has enough stock to "
+                "reactivate this order. Please review inventory first.",
+                field="status",
+                category="stock",
+            )
+
+
 def _generate_order_reference():
     for _ in range(8):
         reference = new_order_reference()

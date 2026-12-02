@@ -1153,6 +1153,40 @@ class StaffOrderTests(CheckoutTestCase):
             AuditEvent.objects.filter(action="order.status_changed").exists()
         )
 
+    def test_status_can_change_more_than_once_with_stock_symmetry(self):
+        order, _ = self.make_order()
+        detail = reverse(
+            "Otoosin:staff_order_detail",
+            kwargs={"reference": order.reference},
+        )
+        self.client.force_login(self.owner)
+        inventory = Inventory.objects.get(variant=self.variant)
+
+        self.client.post(detail, {"status": "completed"})
+        order.refresh_from_db()
+        self.assertEqual(order.status, Order.Status.COMPLETED)
+        self.assertIsNotNone(order.completed_at)
+
+        self.client.post(detail, {"status": "pending"})
+        order.refresh_from_db()
+        self.assertEqual(order.status, Order.Status.PENDING)
+        self.assertIsNone(order.completed_at)
+
+        self.client.post(detail, {"status": "cancelled"})
+        order.refresh_from_db()
+        inventory.refresh_from_db()
+        self.assertEqual(order.status, Order.Status.CANCELLED)
+        self.assertIsNotNone(order.cancelled_at)
+        self.assertEqual(inventory.quantity_available, Decimal("4.500"))
+
+        self.client.post(detail, {"status": "completed"})
+        order.refresh_from_db()
+        inventory.refresh_from_db()
+        self.assertEqual(order.status, Order.Status.COMPLETED)
+        self.assertIsNone(order.cancelled_at)
+        self.assertEqual(inventory.quantity_available, Decimal("3.500"))
+        self.assertEqual(order.status_events.count(), 4)
+
     def test_status_update_is_post_only_and_csrf_protected(self):
         order, _ = self.make_order()
         detail = reverse(

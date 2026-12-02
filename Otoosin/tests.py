@@ -849,6 +849,16 @@ class StorefrontCatalogueTests(TestCase):
         self.assertContains(response, "Pork Chops")
         self.assertContains(response, "Whole Chicken")
 
+    def test_category_hero_uses_selected_category_image_fallback(self):
+        response = self.client.get("/category/?category=Pork")
+        self.assertTrue(
+            response.context["page_image_url"].endswith("pork-meat.webp")
+        )
+        response = self.client.get("/category/?category=Meats")
+        self.assertTrue(
+            response.context["page_image_url"].endswith("oto-hero-meat-sm.jpg")
+        )
+
     def test_product_details_uses_database_product(self):
         response = self.client.get(f"/product-details/?id={self.pork.slug}")
         self.assertEqual(response.status_code, 200)

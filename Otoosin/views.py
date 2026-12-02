@@ -26,6 +26,7 @@ from django.db import DatabaseError, transaction
 from django.db.models import Count, OuterRef, Prefetch, Q, Subquery
 from django.http import Http404, HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
+from django.templatetags.static import static
 from django.urls import Resolver404, resolve, reverse, reverse_lazy
 from django.utils import timezone
 from django.utils.dateparse import parse_date
@@ -44,6 +45,7 @@ from .cart import (
 )
 from .catalogue import public_products
 from .email_service import send_email
+from .notifications import contact_enquiry_received
 from .seo import absolute_url, seo_context
 from .transactional_emails import (
     staff_invitation_email,
@@ -53,6 +55,7 @@ from .forms import (
     CategoryForm,
     CheckoutForm,
     ContactForm,
+    ContactNotificationRecipientForm,
     ContactMessageNoteForm,
     ContactMessageStatusForm,
     DeliveryLocationForm,
@@ -77,6 +80,7 @@ from .forms import (
 from .models import (
     Category,
     ContactMessage,
+    ContactNotificationRecipient,
     DeliveryLocation,
     EmailDelivery,
     LegalDocument,
@@ -98,6 +102,7 @@ from .orders import (
     create_payment_attempt,
     expected_delivery_date,
     money,
+    reserve_stock,
     restore_stock,
 )
 from .payments import process_webhook, verify_payment
@@ -1058,9 +1063,11 @@ def staff_dashboard(request):
             "subcategory_count": Category.objects.filter(
                 parent__isnull=False
             ).count(),
-            "recent_products": products.select_related("category").order_by(
-                "-created_at"
-            )[:5],
+            "recent_products": products.select_related(
+                "category", "category__parent"
+            )
+            .prefetch_related("variants", "images")
+            .order_by("-created_at")[:5],
             "can_view_messages": can_view_messages,
             "can_view_orders": can_view_orders,
             "order_summary": order_summary,
@@ -1278,6 +1285,84 @@ def staff_inventory(request):
 
 @_staff_permission("Otoosin.view_contactmessage")
 def staff_messages(request):
+    can_manage_recipients = request.user.has_perm(
+        "Otoosin.change_siteconfiguration"
+    )
+    recipient_form = ContactNotificationRecipientForm()
+
+    if request.method == "POST":
+        if not can_manage_recipients:
+            raise PermissionDenied
+        action = request.POST.get("action")
+        if action == "recipient_add":
+            recipient_form = ContactNotificationRecipientForm(request.POST)
+            if recipient_form.is_valid():
+                with transaction.atomic():
+                    recipient = recipient_form.save()
+                    record_audit(
+                        actor=request.user,
+                        action="contact_notification_recipient_added",
+                        target=recipient,
+                        summary=(
+                            "Contact notification recipient added: "
+                            f"{recipient.email}."
+                        ),
+                    )
+                messages.success(
+                    request,
+                    f"{recipient.email} will receive contact enquiries.",
+                )
+                return redirect("Otoosin:staff_messages")
+        elif action == "recipient_toggle":
+            recipient = get_object_or_404(
+                ContactNotificationRecipient,
+                pk=request.POST.get("recipient_id"),
+            )
+            recipient.is_active = not recipient.is_active
+            recipient.save(update_fields=["is_active", "updated_at"])
+            record_audit(
+                actor=request.user,
+                action=(
+                    "contact_notification_recipient_enabled"
+                    if recipient.is_active
+                    else "contact_notification_recipient_disabled"
+                ),
+                target=recipient,
+                summary=(
+                    f"Contact notification recipient {recipient.email} was "
+                    f"{'enabled' if recipient.is_active else 'disabled'}."
+                ),
+            )
+            messages.success(
+                request,
+                f"{recipient.email} is now "
+                f"{'active' if recipient.is_active else 'disabled'}.",
+            )
+            return redirect("Otoosin:staff_messages")
+        elif action == "recipient_remove":
+            recipient = get_object_or_404(
+                ContactNotificationRecipient,
+                pk=request.POST.get("recipient_id"),
+            )
+            email = recipient.email
+            recipient_pk = recipient.pk
+            with transaction.atomic():
+                recipient.delete()
+                record_audit(
+                    actor=request.user,
+                    action="contact_notification_recipient_removed",
+                    target_type="ContactNotificationRecipient",
+                    target_id=str(recipient_pk),
+                    summary=f"Contact notification recipient removed: {email}.",
+                )
+            messages.success(
+                request, f"{email} was removed from contact notifications."
+            )
+            return redirect("Otoosin:staff_messages")
+        else:
+            messages.error(request, "Unknown enquiry action.")
+            return redirect("Otoosin:staff_messages")
+
     queryset = ContactMessage.objects.all()
     search = (request.GET.get("q") or "").strip()[:120]
     status_filter = (request.GET.get("status") or "").strip()
@@ -1298,21 +1383,39 @@ def staff_messages(request):
         closed=Count("id", filter=Q(status=ContactMessage.Status.CLOSED)),
     )
     paginator, page_obj, page_range = _paginate(request, queryset, 25)
-    return render(
-        request,
-        "admin-messages.html",
-        {
-            "messages_list": page_obj,
-            "paginator": paginator,
-            "page_obj": page_obj,
-            "page_range": page_range,
-            "pagination_label": "Enquiry pages",
-            "counts": counts,
-            "search": search,
-            "status_filter": status_filter,
-            "status_choices": ContactMessage.Status.choices,
-        },
-    )
+    context = {
+        "messages_list": page_obj,
+        "paginator": paginator,
+        "page_obj": page_obj,
+        "page_range": page_range,
+        "pagination_label": "Enquiry pages",
+        "counts": counts,
+        "search": search,
+        "status_filter": status_filter,
+        "status_choices": ContactMessage.Status.choices,
+        "can_manage_recipients": can_manage_recipients,
+    }
+    if can_manage_recipients:
+        recipients = list(
+            ContactNotificationRecipient.objects.order_by(
+                "-is_active", "email"
+            )
+        )
+        context.update(
+            {
+                "recipient_form": recipient_form,
+                "notification_recipients": recipients,
+                "active_recipient_count": sum(
+                    1 for recipient in recipients if recipient.is_active
+                ),
+                "missing_email_config": [
+                    name
+                    for name in ("RESEND_API_KEY", "RESEND_FROM_EMAIL")
+                    if not getattr(settings, name, "")
+                ],
+            }
+        )
+    return render(request, "admin-messages.html", context)
 
 
 @_staff_permission("Otoosin.view_contactmessage")
@@ -2072,7 +2175,12 @@ def contact(request):
             if form.is_valid():
                 try:
                     with transaction.atomic():
-                        form.save()
+                        enquiry = form.save()
+                        transaction.on_commit(
+                            lambda enquiry=enquiry: contact_enquiry_received(
+                                enquiry
+                            )
+                        )
                 except DatabaseError:
                     logger.exception("Could not save contact enquiry.")
                     form.add_error(
@@ -2130,6 +2238,54 @@ def product(request):
     return render(request, "product.html", context)
 
 
+CATEGORY_IMAGE_FALLBACKS = {
+    "meats": "assets/img/hero/oto-hero-meat-sm.jpg",
+    "meat": "assets/img/hero/oto-hero-meat-sm.jpg",
+    "pork": "assets/img/categorie/pork-meat.webp",
+    "chicken": "assets/img/categorie/chicken-meat.webp",
+    "turkey": "assets/img/categorie/turkey-meat.webp",
+    "beef": "assets/img/categorie/beef-meat.webp",
+    "goat meat": "assets/img/categorie/goat-meat.webp",
+    "fish": "assets/img/categorie/fish-meat.webp",
+    "live animals": "assets/img/categorie/otoosin-live-animals.webp",
+    "eggs": "assets/img/categorie/otoosin-eggs.webp",
+    "veggies": "assets/img/categorie/otoosin-veggies.webp",
+    "vegetables": "assets/img/categorie/otoosin-veggies.webp",
+    "fruits": "assets/img/categorie/otoosin-fruits.webp",
+}
+
+CATEGORY_KIND_IMAGE_FALLBACKS = {
+    Category.Kind.MEAT_GROUP: "assets/img/hero/oto-hero-meat-sm.jpg",
+    Category.Kind.RED_MEAT: "assets/img/categorie/beef-meat.webp",
+    Category.Kind.POULTRY: "assets/img/categorie/chicken-meat.webp",
+    Category.Kind.SEAFOOD: "assets/img/categorie/fish-meat.webp",
+    Category.Kind.LIVE_ANIMAL: "assets/img/categorie/otoosin-live-animals.webp",
+    Category.Kind.EGGS: "assets/img/categorie/otoosin-eggs.webp",
+    Category.Kind.VEGETABLES: "assets/img/categorie/otoosin-veggies.webp",
+    Category.Kind.FRUITS: "assets/img/categorie/otoosin-fruits.webp",
+}
+
+
+def _category_hero_image_url(category):
+    if category is None:
+        return static("assets/img/categorie/otoosin-farms.webp")
+    if category.image:
+        return category.image.url
+    key = " ".join(
+        (category.slug or category.name).lower().replace("-", " ").split()
+    )
+    path = CATEGORY_IMAGE_FALLBACKS.get(key)
+    if not path:
+        path = CATEGORY_KIND_IMAGE_FALLBACKS.get(category.kind)
+    if not path and category.parent_id:
+        parent = category.parent
+        parent_key = " ".join(
+            (parent.slug or parent.name).lower().replace("-", " ").split()
+        )
+        path = CATEGORY_IMAGE_FALLBACKS.get(parent_key)
+    return static(path or "assets/img/categorie/otoosin-farms.webp")
+
+
 def product_category(request):
     category = _resolve_public_category(request.GET.get("category"))
     context = _catalogue_context(request, category=category)
@@ -2153,6 +2309,7 @@ def product_category(request):
     context["page_image"] = (
         category.image if category and category.image else None
     )
+    context["page_image_url"] = _category_hero_image_url(category)
     if category:
         seo = seo_context(
             title=category.meta_title or f"{category.name} | O’TOOSIN Farms",
@@ -2620,9 +2777,7 @@ def staff_order_detail(request, reference):
         ).prefetch_related("items", "payments", "status_events"),
         reference__iexact=reference,
     )
-    can_change_status = request.user.has_perm(
-        "Otoosin.change_order_status"
-    ) and order.status == Order.Status.PENDING
+    can_change_status = request.user.has_perm("Otoosin.change_order_status")
     form = OrderStatusUpdateForm(initial={"status": order.status})
     if request.method == "POST":
         if not request.user.has_perm("Otoosin.change_order_status"):
@@ -2631,37 +2786,22 @@ def staff_order_detail(request, reference):
         if form.is_valid():
             new_status = form.cleaned_data["status"]
             reason = (form.cleaned_data.get("reason") or "").strip()
-            allowed = {
-                Order.Status.PENDING: {
-                    Order.Status.COMPLETED,
-                    Order.Status.CANCELLED,
-                }
-            }
             try:
                 with transaction.atomic():
                     locked = Order.objects.select_for_update().get(pk=order.pk)
                     old_status = locked.status
-                    if new_status not in allowed.get(old_status, set()):
+                    if new_status == old_status:
                         raise CheckoutError(
-                            "That status change is not allowed for this order.",
+                            "That order already has this status.",
                             field="status",
                         )
-                    locked.status = new_status
-                    locked.status_changed_at = timezone.now()
-                    if new_status == Order.Status.COMPLETED:
-                        locked.completed_at = timezone.now()
-                    if new_status == Order.Status.CANCELLED:
-                        locked.cancelled_at = timezone.now()
-                    locked.save(
-                        update_fields=[
-                            "status",
-                            "status_changed_at",
-                            "completed_at",
-                            "cancelled_at",
-                            "updated_at",
-                        ]
-                    )
+                    changed_at = timezone.now()
                     note = reason[:300]
+                    if (
+                        old_status == Order.Status.CANCELLED
+                        and new_status != Order.Status.CANCELLED
+                    ):
+                        reserve_stock(locked)
                     if new_status == Order.Status.CANCELLED:
                         paid = locked.payments.filter(
                             status=Payment.Status.PAID,
@@ -2673,6 +2813,27 @@ def staff_order_detail(request, reference):
                                 "reconciliation requires owner review."
                             )[:300]
                         restore_stock(locked)
+                    locked.status = new_status
+                    locked.status_changed_at = changed_at
+                    locked.completed_at = (
+                        changed_at
+                        if new_status == Order.Status.COMPLETED
+                        else None
+                    )
+                    locked.cancelled_at = (
+                        changed_at
+                        if new_status == Order.Status.CANCELLED
+                        else None
+                    )
+                    locked.save(
+                        update_fields=[
+                            "status",
+                            "status_changed_at",
+                            "completed_at",
+                            "cancelled_at",
+                            "updated_at",
+                        ]
+                    )
                     OrderStatusEvent.objects.create(
                         order=locked,
                         from_status=old_status,

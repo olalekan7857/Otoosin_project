@@ -1,0 +1,19 @@
+O’Toosin Farms
+New Contact Enquiry
+
+A customer has sent a new enquiry through the contact form on O’Toosin Farms.
+
+Received: {{ received_at }}
+Enquiry type: {{ subject_label }}
+Name: {{ enquiry.name }}
+Email: {{ enquiry.email }}
+Phone: {{ phone }}
+
+MESSAGE
+{{ enquiry.message }}
+
+VIEW ENQUIRY IN ADMIN
+{{ action_url }}
+Admin access requires authorized team credentials. Receiving this notification does not grant dashboard access.
+
+This is an automated contact enquiry notification from O’Toosin Farms.

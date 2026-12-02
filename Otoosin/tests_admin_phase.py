@@ -18,6 +18,7 @@ from .forms import PickupLocationForm
 from .models import (
     AuditEvent,
     ContactMessage,
+    ContactNotificationRecipient,
     DeliveryLocation,
     EmailDelivery,
     PickupLocation,
@@ -679,6 +680,22 @@ class ContactFlowTests(TestCase):
             self.client.post("/contact/", self.valid_payload())
         send.assert_not_called()
 
+    def test_active_contact_recipient_receives_notification(self):
+        ContactNotificationRecipient.objects.create(email="support@example.com")
+        delivery = mock.Mock(status=EmailDelivery.Status.SENT)
+        with mock.patch(
+            "Otoosin.notifications.send_email", return_value=delivery
+        ) as send:
+            with self.captureOnCommitCallbacks(execute=True):
+                response = self.client.post("/contact/", self.valid_payload())
+        self.assertRedirects(response, "/contact/?sent=1#contact-form")
+        send.assert_called_once()
+        self.assertEqual(
+            send.call_args.kwargs["category"],
+            EmailDelivery.Category.CONTACT_NOTIFICATION,
+        )
+        self.assertEqual(send.call_args.kwargs["recipient"], "support@example.com")
+
 
 class ContactInboxTests(TestCase):
     def setUp(self):
@@ -758,6 +775,41 @@ class ContactInboxTests(TestCase):
         self.assertContains(response, "Total enquiries")
         self.assertEqual(response.context["contact_summary"]["total"], 1)
         self.assertEqual(response.context["contact_summary"]["new"], 1)
+
+    def test_owner_can_manage_contact_notification_recipients(self):
+        self.client.force_login(self.owner)
+        response = self.client.post(
+            "/staff/messages/",
+            {"action": "recipient_add", "email": "Support@Example.com"},
+        )
+        self.assertRedirects(response, "/staff/messages/")
+        recipient = ContactNotificationRecipient.objects.get()
+        self.assertEqual(recipient.email, "support@example.com")
+        self.assertTrue(recipient.is_active)
+
+        response = self.client.post(
+            "/staff/messages/",
+            {"action": "recipient_toggle", "recipient_id": recipient.pk},
+        )
+        self.assertRedirects(response, "/staff/messages/")
+        recipient.refresh_from_db()
+        self.assertFalse(recipient.is_active)
+
+        response = self.client.post(
+            "/staff/messages/",
+            {"action": "recipient_remove", "recipient_id": recipient.pk},
+        )
+        self.assertRedirects(response, "/staff/messages/")
+        self.assertFalse(ContactNotificationRecipient.objects.exists())
+
+    def test_support_cannot_manage_contact_notification_recipients(self):
+        self.client.force_login(self.support)
+        response = self.client.post(
+            "/staff/messages/",
+            {"action": "recipient_add", "email": "support@example.com"},
+        )
+        self.assertEqual(response.status_code, 403)
+        self.assertFalse(ContactNotificationRecipient.objects.exists())
 
 
 class SettingsAndDeliveryTests(TestCase):

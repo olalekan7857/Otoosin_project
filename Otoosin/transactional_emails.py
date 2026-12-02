@@ -129,6 +129,40 @@ def _order_admin_url(order):
     return f"{(settings.SITE_URL or '').rstrip('/')}{path}"
 
 
+def _contact_admin_url(enquiry):
+    path = reverse(
+        "Otoosin:staff_message_detail",
+        kwargs={"pk": enquiry.pk},
+    )
+    return f"{(settings.SITE_URL or '').rstrip('/')}{path}"
+
+
+def contact_notification_email(enquiry):
+    """Build the branded contact-enquiry notification for configured team."""
+    local_received = timezone.localtime(enquiry.created_at)
+    context = _base_context(
+        action_url=_contact_admin_url(enquiry),
+        action_label="View Enquiry in Admin",
+    )
+    context.update(
+        {
+            "enquiry": enquiry,
+            "received_at": date_format(local_received, "j F Y, H:i"),
+            "subject_label": enquiry.get_subject_display(),
+            "phone": enquiry.phone or "Not provided",
+        }
+    )
+    message = _render(
+        "emails/contact_notification.html",
+        "emails/contact_notification.txt",
+        context,
+    )
+    message["subject"] = (
+        f"New Contact Enquiry – {enquiry.name} | O’Toosin Farms"
+    )
+    return message
+
+
 def order_notification_email(order):
     """Build the branded paid-order notification sent to configured team."""
     paid_payment = (

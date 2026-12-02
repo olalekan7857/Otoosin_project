@@ -583,6 +583,38 @@ class OrderNotificationRecipient(models.Model):
         super().save(*args, **kwargs)
 
 
+class ContactNotificationRecipient(models.Model):
+    """Independent email recipient for contact-enquiry notifications."""
+
+    email = models.EmailField(max_length=254)
+    is_active = models.BooleanField(default=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["email"]
+        verbose_name = "contact notification recipient"
+        verbose_name_plural = "contact notification recipients"
+        constraints = [
+            models.UniqueConstraint(
+                Lower("email"),
+                name="unique_contact_notification_email_ci",
+            )
+        ]
+
+    def __str__(self):
+        return self.email
+
+    def clean(self):
+        super().clean()
+        self.email = (self.email or "").strip().lower()
+        validate_email(self.email)
+
+    def save(self, *args, **kwargs):
+        self.email = (self.email or "").strip().lower()
+        super().save(*args, **kwargs)
+
+
 class DeliveryLocation(models.Model):
     class LocationType(models.TextChoices):
         DOORSTEP = "doorstep", "Doorstep delivery"
@@ -1027,6 +1059,10 @@ class EmailDelivery(models.Model):
         STAFF_INVITE = "staff_invite", "Staff invitation"
         PASSWORD_RESET = "password_reset", "Password reset"
         ORDER_NOTIFICATION = "order_notification", "Order notification"
+        CONTACT_NOTIFICATION = (
+            "contact_notification",
+            "Contact enquiry notification",
+        )
 
     class Status(models.TextChoices):
         QUEUED = "queued", "Queued"

@@ -9,6 +9,7 @@ from django.utils.text import slugify
 from .models import (
     Category,
     ContactMessage,
+    ContactNotificationRecipient,
     DeliveryLocation,
     Inventory,
     LegalDocument,
@@ -825,6 +826,34 @@ class OrderNotificationRecipientForm(forms.ModelForm):
         if existing.exists():
             raise forms.ValidationError(
                 "This email address is already configured for order notifications."
+            )
+        return email
+
+
+class ContactNotificationRecipientForm(forms.ModelForm):
+    class Meta:
+        model = ContactNotificationRecipient
+        fields = ["email"]
+        widgets = {
+            "email": forms.EmailInput(
+                attrs={
+                    **TEXT_INPUT,
+                    "autocomplete": "email",
+                    "placeholder": "name@example.com",
+                }
+            )
+        }
+
+    def clean_email(self):
+        email = (self.cleaned_data.get("email") or "").strip().lower()
+        existing = ContactNotificationRecipient.objects.filter(
+            email__iexact=email
+        )
+        if self.instance.pk:
+            existing = existing.exclude(pk=self.instance.pk)
+        if existing.exists():
+            raise forms.ValidationError(
+                "This email address is already configured for contact enquiries."
             )
         return email
 

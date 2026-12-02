@@ -98,23 +98,38 @@
         <a href="{% url 'Otoosin:staff_products' %}" class="fd-ghost-btn fd-dash-btn">View all products</a>
     </div>
     {% if recent_products %}
-    <p class="fd-table-scroll-note"><i class="fas fa-arrows-left-right" aria-hidden="true"></i>Scroll horizontally to see every product column.</p>
-    <div class="fd-dash-table-scroll">
-        <table class="fd-dash-table fd-stack-table">
-            <caption class="fd-dash-caption">Newest products first.</caption>
-            <thead><tr><th scope="col">Product</th><th scope="col">Category</th><th scope="col">Condition</th><th scope="col">Availability</th></tr></thead>
-            <tbody>
-                {% for product in recent_products %}
-                <tr>
-                    <td data-label="Product"><a href="{% url 'Otoosin:staff_product_edit' product.pk %}">{{ product.name }}</a></td>
-                    <td data-label="Category">{{ product.category.name }}</td>
-                    <td data-label="Condition">{{ product.get_condition_display }}</td>
-                    <td data-label="Availability">{{ product.get_availability_status_display }}</td>
-                </tr>
-                {% endfor %}
-            </tbody>
-        </table>
-    </div>
+    <ul class="fd-prod-list" aria-label="Recent products">
+        {% for product in recent_products %}
+        {% with image=product.primary_image variant=product.default_variant %}
+        <li class="fd-prod-card">
+            <div class="fd-prod-card-top">
+                <span class="fd-prod-thumb">
+                    {% if image %}
+                        <img src="{{ image.image.url }}" alt="{{ image.alt }}" width="{{ image.width|default:160 }}" height="{{ image.height|default:120 }}" loading="lazy" decoding="async">
+                    {% else %}
+                        <span class="fd-prod-thumb-fallback" aria-hidden="true"><i class="fas fa-image"></i></span>
+                    {% endif %}
+                </span>
+                <div class="fd-prod-id-block">
+                    <h3 class="fd-prod-name">{{ product.name }}</h3>
+                    <p class="fd-prod-cat">{% if product.category.parent %}{{ product.category.parent.name }} &middot; {% endif %}{{ product.category.name }} &middot; {{ product.get_condition_display }}{% if not product.is_active %} &middot; Inactive{% endif %}</p>
+                    {% if product.badge %}<p class="fd-prod-badge">{{ product.badge }}</p>{% endif %}
+                </div>
+                <span class="fd-dash-pill fd-prod-state">{{ product.get_availability_status_display }}</span>
+            </div>
+            <div class="fd-prod-card-foot">
+                <p class="fd-prod-price">
+                    {% if variant %}
+                        <span class="visually-hidden">Price: </span>&#8358;{{ variant.price|floatformat:"-2" }} <span class="fd-prod-unit">/ {{ variant.get_unit_kind_display|lower }}</span>
+                    {% else %}
+                        <span class="fd-prod-unit">No active selling option</span>
+                    {% endif %}
+                </p>
+            </div>
+        </li>
+        {% endwith %}
+        {% endfor %}
+    </ul>
     {% else %}
     <div class="fd-dash-empty">
         <i class="fas fa-box" aria-hidden="true"></i>

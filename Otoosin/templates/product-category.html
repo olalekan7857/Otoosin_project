@@ -43,7 +43,7 @@
                             <li><i class="fas fa-tag" aria-hidden="true"></i><span id="oto-category-unit-label">Units vary by product</span></li>
                         </ul>
                     </div>
-                    <figure class="oto-category-visual" id="oto-category-image" role="img" aria-label="O’TOOSIN Farms produce and meats" style="--oto-category-image: url('{% if page_image %}{{ page_image.url }}{% else %}{% static 'assets/img/categorie/otoosin-farms.webp' %}{% endif %}');">
+                    <figure class="oto-category-visual" id="oto-category-image" role="img" aria-label="{% if selected_category %}{{ selected_category.name }}{% else %}O’TOOSIN Farms produce and meats{% endif %}" style="--oto-category-image: url('{{ page_image_url }}');">
                         <figcaption id="oto-category-caption">{% if selected_category %}{{ selected_category.name }}{% else %}Meats &middot; Fish &middot; Live Animals &middot; Eggs &middot; Veggies &middot; Fruits{% endif %}</figcaption>
                     </figure>
                 </div>

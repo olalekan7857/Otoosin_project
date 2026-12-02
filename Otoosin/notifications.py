@@ -3,8 +3,15 @@
 import logging
 
 from .email_service import send_email
-from .models import EmailDelivery, OrderNotificationRecipient
-from .transactional_emails import order_notification_email
+from .models import (
+    ContactNotificationRecipient,
+    EmailDelivery,
+    OrderNotificationRecipient,
+)
+from .transactional_emails import (
+    contact_notification_email,
+    order_notification_email,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -72,6 +79,76 @@ def _notify_order_email(order):
             )
         results.append(delivery)
     return results
+
+
+def _notify_contact_email(enquiry):
+    recipients = list(
+        ContactNotificationRecipient.objects.filter(is_active=True)
+        .order_by("email")
+        .values_list("email", flat=True)
+    )
+    if not recipients:
+        logger.warning(
+            "No active contact notification email recipients; "
+            "skipped contact enquiry email for enquiry #%s.",
+            enquiry.pk,
+        )
+        return []
+    try:
+        message = contact_notification_email(enquiry)
+    except Exception:
+        logger.exception(
+            "Could not build contact enquiry email for enquiry #%s.",
+            enquiry.pk,
+        )
+        return []
+
+    results = []
+    for recipient in recipients:
+        try:
+            delivery = send_email(
+                category=EmailDelivery.Category.CONTACT_NOTIFICATION,
+                recipient=recipient,
+                subject=message["subject"],
+                text=message["text"],
+                html=message["html"],
+            )
+        except Exception:
+            logger.exception(
+                "Contact enquiry email for enquiry #%s failed for recipient %s.",
+                enquiry.pk,
+                _masked_email(recipient),
+            )
+            results.append(None)
+            continue
+        if delivery.status == EmailDelivery.Status.SENT:
+            logger.info(
+                "Contact enquiry email for enquiry #%s was accepted by Resend "
+                "for recipient %s (delivery not confirmed).",
+                enquiry.pk,
+                _masked_email(recipient),
+            )
+        else:
+            logger.warning(
+                "Contact enquiry email for enquiry #%s failed for recipient %s: %s",
+                enquiry.pk,
+                _masked_email(recipient),
+                delivery.last_error or "unknown provider error",
+            )
+        results.append(delivery)
+    return results
+
+
+def contact_enquiry_received(enquiry):
+    """Notify configured team after a contact enquiry is saved."""
+    logger.info("Contact enquiry #%s stored.", enquiry.pk)
+    try:
+        _notify_contact_email(enquiry)
+    except Exception:
+        logger.exception(
+            "Unexpected contact enquiry email failure for enquiry #%s.",
+            enquiry.pk,
+        )
 
 
 def payment_verified(order, payment):
