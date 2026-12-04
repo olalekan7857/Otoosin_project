@@ -155,6 +155,7 @@ STAFF_VIEW_PERMISSIONS = {
     "staff_delivery": "Otoosin.view_deliverylocation",
     "staff_settings": "Otoosin.change_siteconfiguration",
     "staff_legal": "Otoosin.change_legaldocument",
+    "staff_legal_edit": "Otoosin.change_legaldocument",
     "staff_team": "Otoosin.manage_staff",
 }
 
@@ -1723,47 +1724,54 @@ def _sync_legal_sections(document, entries):
     document.sections.exclude(pk__in=kept).delete()
 
 
-def _legal_admin_context(bound_slug=None, bound_document_form=None):
-    documents = {
-        document.slug: document
-        for document in LegalDocument.objects.prefetch_related("sections")
-    }
-    items = []
-    for slug, _label in LegalDocument.Slug.choices:
-        document = documents.get(slug)
-        if not document:
-            continue
-        if slug == bound_slug:
-            document_form = bound_document_form
-        else:
-            document_form = LegalDocumentForm(
-                instance=document,
-                prefix=f"document-{slug}",
-                initial={"body": _legal_document_body(document)},
-            )
-        items.append(
-            {
-                "document": document,
-                "document_form": document_form,
-            }
+def _legal_public_url(document):
+    if document.slug == LegalDocument.Slug.PRIVACY:
+        return reverse("Otoosin:privacy")
+    return reverse("Otoosin:terms")
+
+
+def _legal_document_edit_context(document, document_form=None):
+    if document_form is None:
+        document_form = LegalDocumentForm(
+            instance=document,
+            prefix=f"document-{document.slug}",
+            initial={"body": _legal_document_body(document)},
         )
-    return {"legal_documents": items}
+    return {
+        "document": document,
+        "document_form": document_form,
+        "public_url": _legal_public_url(document),
+    }
 
 
 @_staff_permission("Otoosin.change_legaldocument")
 def staff_legal(request):
-    if request.method == "POST":
-        slug = request.POST.get("document")
-        try:
-            document = LegalDocument.objects.get(slug=slug)
-        except LegalDocument.DoesNotExist:
-            messages.error(request, "Choose a valid legal document.")
-            return redirect("Otoosin:staff_legal")
+    documents = LegalDocument.objects.prefetch_related("sections")
+    return render(
+        request,
+        "admin-legal.html",
+        {
+            "legal_documents": [
+                {
+                    "document": document,
+                    "public_url": _legal_public_url(document),
+                }
+                for document in documents
+            ]
+        },
+    )
 
+
+@_staff_permission("Otoosin.change_legaldocument")
+def staff_legal_edit(request, slug):
+    document = get_object_or_404(LegalDocument, slug=slug)
+    prefix = f"document-{document.slug}"
+
+    if request.method == "POST":
         document_form = LegalDocumentForm(
             request.POST,
             instance=document,
-            prefix=f"document-{slug}",
+            prefix=prefix,
         )
         if document_form.is_valid():
             lead, entries = parse_legal_body(
@@ -1796,14 +1804,15 @@ def staff_legal(request):
 
         return render(
             request,
-            "admin-legal.html",
-            _legal_admin_context(
-                bound_slug=slug,
-                bound_document_form=document_form,
-            ),
+            "admin-legal-edit.html",
+            _legal_document_edit_context(document, document_form),
         )
 
-    return render(request, "admin-legal.html", _legal_admin_context())
+    return render(
+        request,
+        "admin-legal-edit.html",
+        _legal_document_edit_context(document),
+    )
 
 
 def _delivery_redirect():

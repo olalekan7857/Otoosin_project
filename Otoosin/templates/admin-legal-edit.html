@@ -1,0 +1,91 @@
+{% extends "admin/base_admin.html" %}
+{% load static %}
+
+{% block title %}Edit {{ document.title }} | O’Toosin Farms Admin{% endblock %}
+{% block skip_label %}Skip to policy editor{% endblock %}
+{% block topbar_title %}Edit {{ document.title }}{% endblock %}
+{% block topbar_context %}Farm admin &middot; public policy content{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'assets/css/fd-admin-settings.css' %}?v=1.5">
+<link rel="stylesheet" href="{% static 'assets/css/fd-admin-legal.css' %}?v=2.2">
+{% endblock %}
+
+{% block admin_content %}
+<div class="fd-dash-head fd-settings-page-head">
+    <div class="fd-settings-page-head-text">
+        <p class="fd-settings-eyebrow"><i class="fas fa-pen" aria-hidden="true"></i>Edit {{ document.title }}</p>
+        <p class="fd-dash-lead">Update the page details and content. Headings are detected and numbered automatically on the public page, and the storefront styling stays in place.</p>
+    </div>
+</div>
+
+<section class="fd-dash-section fd-settings-section fd-legal-admin-section" aria-labelledby="legal-edit-title">
+    <div class="fd-settings-section-head">
+        <span class="fd-settings-index" aria-hidden="true"><i class="fas {% if document.slug == 'privacy' %}fa-user-shield{% else %}fa-file-contract{% endif %}" aria-hidden="true"></i></span>
+        <div class="fd-settings-section-copy">
+            <h2 id="legal-edit-title">{{ document.title }}</h2>
+            <p class="fd-settings-section-lead">Last updated {{ document.updated_at|date:"j M Y, H:i" }}. Publication status: {{ document.is_published|yesno:"published,draft" }}.</p>
+        </div>
+        <span class="fd-dash-pill {% if document.is_published %}is-ok{% else %}is-muted{% endif %}">{{ document.is_published|yesno:"Published,Draft" }}</span>
+    </div>
+
+    <form method="post" class="fd-settings-form fd-legal-form">
+        {% csrf_token %}
+
+        {% if document_form.non_field_errors %}
+        <div class="fd-admin-notice is-error" role="alert">{% for error in document_form.non_field_errors %}{{ error }}{% endfor %}</div>
+        {% endif %}
+
+        <div class="fd-settings-grid">
+            <div class="fd-field">
+                <label for="{{ document_form.title.id_for_label }}">Page title <span class="fd-required" aria-hidden="true">*</span></label>
+                {{ document_form.title }}
+                {% for error in document_form.title.errors %}<span class="fd-field-error">{{ error }}</span>{% endfor %}
+            </div>
+            <div class="fd-field">
+                <label for="{{ document_form.eyebrow.id_for_label }}">{{ document_form.eyebrow.label }}</label>
+                {{ document_form.eyebrow }}
+                {% for error in document_form.eyebrow.errors %}<span class="fd-field-error">{{ error }}</span>{% endfor %}
+            </div>
+            <div class="fd-field fd-field-full">
+                <label for="{{ document_form.intro.id_for_label }}">{{ document_form.intro.label }}</label>
+                {{ document_form.intro }}
+                <p class="fd-dash-hint">{{ document_form.intro.help_text }}</p>
+                {% for error in document_form.intro.errors %}<span class="fd-field-error">{{ error }}</span>{% endfor %}
+            </div>
+            <div class="fd-field fd-legal-publish-field">
+                <label for="{{ document_form.is_published.id_for_label }}">{{ document_form.is_published }} {{ document_form.is_published.label }}</label>
+                <p class="fd-dash-hint">{{ document_form.is_published.help_text }}</p>
+                {% for error in document_form.is_published.errors %}<span class="fd-field-error">{{ error }}</span>{% endfor %}
+            </div>
+        </div>
+
+        <div class="fd-field fd-field-full fd-legal-body-field">
+            <label for="{{ document_form.body.id_for_label }}">{% if document.slug == "terms" %}Terms &amp; Conditions content{% else %}Policy content{% endif %} <span class="fd-required" aria-hidden="true">*</span></label>
+            {{ document_form.body }}
+            <p class="fd-dash-hint">{{ document_form.body.help_text }}</p>
+            {% for error in document_form.body.errors %}<span class="fd-field-error">{{ error }}</span>{% endfor %}
+        </div>
+
+        <div class="fd-legal-format-help">
+            <p class="fd-legal-format-title"><i class="fas fa-circle-info" aria-hidden="true"></i>Formatting and headings</p>
+            <ul>
+                <li>Start each section heading on a new line as <code>1. Scope of this policy</code>, then <code>2. Information you may provide</code>, and so on in order.</li>
+                <li>Leave a blank line before every numbered heading. You can also use <code>## Heading</code> instead of a number.</li>
+                <li>Text before the first heading becomes the introductory paragraph on the public page.</li>
+                <li>Leave a blank line between paragraphs. Start a line with <code>- </code> for a bullet.</li>
+                <li>Use <code>**two asterisks**</code> for bold and <code>[link text](/contact/)</code> for a link.</li>
+                <li>A section titled <strong>Contact</strong> is highlighted as a contact panel on the public page.</li>
+            </ul>
+        </div>
+
+        <div class="fd-settings-actions">
+            <button type="submit" class="vs-btn fd-dash-btn"><i class="fas fa-check" aria-hidden="true"></i>Save {{ document.title }}</button>
+            <a class="fd-ghost-btn fd-dash-btn" href="{% url 'Otoosin:staff_legal' %}#legal-{{ document.slug }}"><i class="fas fa-arrow-left" aria-hidden="true"></i>Cancel</a>
+            {% if document.is_published %}
+            <a class="fd-ghost-btn fd-dash-btn" href="{{ public_url }}" target="_blank" rel="noopener"><i class="fas fa-arrow-up-right-from-square" aria-hidden="true"></i>View public page</a>
+            {% endif %}
+        </div>
+    </form>
+</section>
+{% endblock %}

@@ -162,6 +162,11 @@ urlpatterns = [
     ),
     path("staff/settings/", views.staff_settings, name="staff_settings"),
     path("staff/legal/", views.staff_legal, name="staff_legal"),
+    path(
+        "staff/legal/<slug:slug>/edit/",
+        views.staff_legal_edit,
+        name="staff_legal_edit",
+    ),
     path("staff/orders/", views.staff_orders, name="staff_orders"),
     path(
         "staff/orders/<str:reference>/",

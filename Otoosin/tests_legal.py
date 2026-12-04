@@ -62,6 +62,9 @@ class LegalDocumentTests(TestCase):
             parts.append(f"{index}. {section['title']}\n\n{section['content']}")
         return "\n\n".join(parts)
 
+    def _edit_url(self, document):
+        return f"/staff/legal/{document.slug}/edit/"
+
     def test_initial_documents_are_plain_text_and_keep_their_content(self):
         privacy = LegalDocument.objects.get(slug=LegalDocument.Slug.PRIVACY)
         terms = LegalDocument.objects.get(slug=LegalDocument.Slug.TERMS)
@@ -77,29 +80,46 @@ class LegalDocumentTests(TestCase):
         self.assertContains(response, "1. Scope of this policy")
         self.assertContains(self.client.get("/terms/"), "About these terms")
 
-    def test_admin_page_prefills_one_body_from_existing_sections(self):
+    def test_admin_page_shows_read_only_content_and_links_to_the_editor(self):
         self.client.force_login(self.manager)
+        privacy = LegalDocument.objects.get(slug="privacy")
         response = self.client.get("/staff/legal/")
-        self.assertContains(response, 'name="document-privacy-body"')
         self.assertContains(response, "1. Scope of this policy")
-        self.assertContains(response, "<textarea")
-        self.assertNotContains(response, "sections-privacy-TOTAL_FORMS")
+        self.assertContains(response, self._edit_url(privacy))
+        self.assertNotContains(response, "<textarea")
+
+        edit = self.client.get(self._edit_url(privacy))
+        self.assertContains(edit, 'name="document-privacy-body"')
+        self.assertContains(edit, "1. Scope of this policy")
+        self.assertContains(edit, "<textarea")
+        self.assertNotContains(edit, "sections-privacy-TOTAL_FORMS")
 
     def test_terms_title_is_not_double_escaped(self):
         self.client.force_login(self.manager)
-        response = self.client.get("/staff/legal/")
+        terms = LegalDocument.objects.get(slug="terms")
+        response = self.client.get(self._edit_url(terms))
         self.assertContains(response, "Save Terms &amp; Conditions")
         self.assertNotContains(response, "&amp;amp;")
         self.assertNotContains(self.client.get("/terms/"), "&amp;amp;")
 
     def test_anonymous_and_unauthorized_staff_cannot_edit(self):
+        privacy = LegalDocument.objects.get(slug="privacy")
         self.assertRedirects(
             self.client.get("/staff/legal/"),
             "/staff/login/?next=/staff/legal/",
             fetch_redirect_response=False,
         )
+        self.assertRedirects(
+            self.client.get(self._edit_url(privacy)),
+            f"/staff/login/?next=/staff/legal/{privacy.slug}/edit/",
+            fetch_redirect_response=False,
+        )
         self.client.force_login(self.support)
         self.assertEqual(self.client.get("/staff/legal/").status_code, 403)
+        self.assertEqual(
+            self.client.get(self._edit_url(privacy)).status_code,
+            403,
+        )
 
     def test_authorized_staff_can_update_a_section_in_the_body(self):
         self.client.force_login(self.manager)
@@ -108,7 +128,7 @@ class LegalDocumentTests(TestCase):
         sections[0]["content"] = "The updated privacy subsection."
 
         response = self.client.post(
-            "/staff/legal/",
+            self._edit_url(privacy),
             self._payload(
                 privacy,
                 self._body(privacy, sections),
@@ -139,7 +159,10 @@ class LegalDocumentTests(TestCase):
         privacy = LegalDocument.objects.get(slug="privacy")
         body = "A refreshed opening paragraph.\n\n1. Scope of this policy\n\nContent."
 
-        response = self.client.post("/staff/legal/", self._payload(privacy, body))
+        response = self.client.post(
+            self._edit_url(privacy),
+            self._payload(privacy, body),
+        )
 
         self.assertRedirects(response, "/staff/legal/#legal-privacy")
         privacy.refresh_from_db()
@@ -162,7 +185,7 @@ class LegalDocumentTests(TestCase):
         )
 
         response = self.client.post(
-            "/staff/legal/",
+            self._edit_url(privacy),
             self._payload(privacy, self._body(privacy, sections)),
         )
         self.assertRedirects(response, "/staff/legal/#legal-privacy")
@@ -175,7 +198,7 @@ class LegalDocumentTests(TestCase):
         sections = self._sections(privacy)
         first_title = sections[1]["title"]
         response = self.client.post(
-            "/staff/legal/",
+            self._edit_url(privacy),
             self._payload(privacy, self._body(privacy, sections[1:])),
         )
         self.assertRedirects(response, "/staff/legal/#legal-privacy")
@@ -190,7 +213,7 @@ class LegalDocumentTests(TestCase):
         last_title = sections[0]["title"]
 
         response = self.client.post(
-            "/staff/legal/",
+            self._edit_url(privacy),
             self._payload(privacy, self._body(privacy, sections)),
         )
         self.assertRedirects(response, "/staff/legal/#legal-privacy")
@@ -208,7 +231,7 @@ class LegalDocumentTests(TestCase):
         sections[0]["content"] = "Changed but still the same section."
 
         self.client.post(
-            "/staff/legal/",
+            self._edit_url(privacy),
             self._payload(privacy, self._body(privacy, sections)),
         )
 
@@ -221,7 +244,7 @@ class LegalDocumentTests(TestCase):
         sections[0]["content"] = "Private draft content."
 
         response = self.client.post(
-            "/staff/legal/",
+            self._edit_url(privacy),
             self._payload(
                 privacy,
                 self._body(privacy, sections),
@@ -256,7 +279,7 @@ class LegalDocumentTests(TestCase):
         sections[0]["content"] = '<script>alert(1)</script>'
 
         self.client.post(
-            "/staff/legal/",
+            self._edit_url(privacy),
             self._payload(privacy, self._body(privacy, sections)),
         )
         page = self.client.get("/privacy/")
@@ -295,7 +318,7 @@ class LegalDocumentTests(TestCase):
         sections = self._sections(privacy)
         sections[1]["content"] = "A changed paragraph for the live page."
         self.client.post(
-            "/staff/legal/",
+            self._edit_url(privacy),
             self._payload(privacy, self._body(privacy, sections)),
         )
         self.assertContains(

@@ -124,6 +124,99 @@
     margin-top: 18px;
 }
 
+/* ---------- Read-only policy preview ------------------------------------ */
+.fd-legal-preview {
+    margin-top: 18px;
+    padding: 22px 24px;
+    border: 1px solid var(--fd-hairline, #e3dccd);
+    border-radius: 14px;
+    background: var(--fd-surface, #fff);
+    color: var(--fd-ink, #2f2a20);
+    overflow-wrap: anywhere;
+}
+
+.fd-legal-preview-intro {
+    margin: 0 0 18px;
+    font-size: 1.02rem;
+    font-weight: 600;
+    line-height: 1.6;
+}
+
+.fd-legal-preview-lead {
+    margin: 0 0 24px;
+    padding: 16px 18px;
+    border-left: 3px solid var(--fd-green, #33543b);
+    border-radius: 10px;
+    background: var(--fd-surface-2, #f7f4ec);
+}
+
+.fd-legal-preview h3 {
+    margin: 30px 0 10px;
+    font-family: var(--title-font);
+    font-size: 1.2rem;
+    font-weight: 700;
+    line-height: 1.35;
+    color: var(--fd-ink, #2f2a20);
+}
+
+.fd-legal-preview h3:first-child {
+    margin-top: 0;
+}
+
+.fd-legal-preview p,
+.fd-legal-preview li {
+    margin: 0 0 14px;
+    font-size: 0.96rem;
+    line-height: 1.75;
+}
+
+.fd-legal-preview p:last-child,
+.fd-legal-preview li:last-child {
+    margin-bottom: 0;
+}
+
+.fd-legal-preview ul,
+.fd-legal-preview ol {
+    margin: 0 0 16px;
+    padding-left: 22px;
+}
+
+.fd-legal-preview li {
+    margin-bottom: 7px;
+}
+
+.fd-legal-preview a {
+    color: var(--fd-green, #33543b);
+    font-weight: 600;
+    text-decoration: underline;
+    text-underline-offset: 2px;
+}
+
+.fd-legal-preview strong {
+    color: var(--fd-ink, #2f2a20);
+    font-weight: 700;
+}
+
+.fd-legal-preview-contact {
+    margin-top: 30px;
+    padding: 20px 22px;
+    border: 1px solid var(--fd-hairline, #e3dccd);
+    border-radius: 14px;
+    background: var(--fd-surface-2, #f7f4ec);
+}
+
+.fd-legal-preview-contact h3 {
+    margin-top: 0;
+}
+
+.fd-legal-preview-contact p:last-of-type {
+    margin-bottom: 0;
+}
+
+.fd-legal-preview-actions {
+    margin-top: 18px;
+}
+
 @media (max-width: 767.98px) {
     .fd-legal-jump-link {
         flex: 1 1 100%;
@@ -148,5 +241,9 @@
 
     .fd-legal-admin-section .fd-settings-actions .vs-btn {
         width: 100%;
+    }
+
+    .fd-legal-preview {
+        padding: 16px 16px;
     }
 }
