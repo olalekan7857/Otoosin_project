@@ -184,6 +184,11 @@ urlpatterns = [
         name="staff_product_edit",
     ),
     path(
+        "staff/products/<int:pk>/delete/",
+        views.staff_product_delete,
+        name="staff_product_delete",
+    ),
+    path(
         "staff/categories/",
         views.staff_categories,
         name="staff_categories",

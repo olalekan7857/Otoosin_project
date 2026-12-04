@@ -1964,16 +1964,25 @@ html[data-theme="dark"] .fd-dash-card-icon {
   white-space: nowrap;
 }
 
-/* ---------- Product actions: compact tappable control, never cramped ----
-   View is a real storefront link (new tab, admin state preserved). The
-   product editor is not yet wired to these catalogue IDs, so no per-row
-   Edit link is offered. There is intentionally no Delete control. These
-   bordered buttons are controls, not information boxes. */
+/* ---------- Product actions: compact tappable controls, never cramped ----
+   Each product row offers Edit plus a guarded Delete. These bordered
+   buttons are controls, not information boxes. */
 .fd-prod-actions {
   display: flex;
   gap: 8px;
   flex-wrap: wrap;
   min-width: 0;
+}
+
+.fd-prod-actions > form {
+  display: flex;
+  flex: 0 0 auto;
+  margin: 0;
+  min-width: 0;
+}
+
+.fd-prod-actions > form .fd-prod-btn {
+  flex: 1 1 auto;
 }
 
 /* Card actions always meet the 44px touch target (orders buttons keep
@@ -2188,6 +2197,10 @@ html[data-theme="dark"] .fd-dash-card-icon {
 
   .fd-prod-card-foot .fd-prod-actions {
     flex-wrap: nowrap;
+  }
+
+  .fd-prod-card-foot .fd-prod-actions > form {
+    flex: 1 1 0;
   }
 
   .fd-prod-card-foot .fd-prod-actions .fd-prod-btn {
@@ -5461,5 +5474,43 @@ html[data-theme="dark"] .fd-dash-card-icon {
 @media (max-width: 575.98px) {
   .fd-admin .fd-modal-actions {
     grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* Keep the admin shell readable behind the confirmation so it clearly reads
+   as an overlay on the same page, not a separate blank screen. */
+.fd-admin .fd-modal-scrim {
+  background: rgba(6, 65, 29, 0.16);
+}
+
+.fd-admin .fd-modal-card {
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.22);
+}
+
+/* On desktop the sidebar is pinned to the viewport rather than relying on
+   sticky. Locking body scroll while a dialog is open breaks sticky, which
+   used to slide the navigation out of view; a fixed rail always stays put. */
+@media (min-width: 992px) {
+  .fd-admin:not(.fd-admin-login) .fd-admin-sidebar {
+    position: fixed;
+    top: 0;
+    left: 0;
+    bottom: 0;
+  }
+
+  .fd-admin:not(.fd-admin-login) .fd-admin-main {
+    margin-left: 264px;
+  }
+}
+
+/* Keep the persistent admin sidebar visible behind the delete dialog on
+   desktop: the scrim overlays only the working area to the right of it. */
+@media (min-width: 992px) {
+  .fd-admin .fd-modal {
+    left: 264px;
+  }
+
+  .fd-admin .fd-admin-sidebar {
+    z-index: 210;
   }
 }

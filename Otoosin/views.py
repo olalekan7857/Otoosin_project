@@ -23,7 +23,7 @@ from django.core.cache import cache
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.core.paginator import Paginator
 from django.db import DatabaseError, transaction
-from django.db.models import Count, OuterRef, Prefetch, Q, Subquery
+from django.db.models import Count, OuterRef, Prefetch, ProtectedError, Q, Subquery
 from django.http import Http404, HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.templatetags.static import static
@@ -145,6 +145,7 @@ STAFF_VIEW_PERMISSIONS = {
     "staff_products": "Otoosin.view_product",
     "staff_product_create": "Otoosin.add_product",
     "staff_product_edit": "Otoosin.change_product",
+    "staff_product_delete": "Otoosin.delete_product",
     "staff_categories": "Otoosin.change_category",
     "staff_inventory": "Otoosin.change_inventory",
     "staff_orders": "Otoosin.view_order",
@@ -1116,6 +1117,32 @@ def staff_product_create(request):
 def staff_product_edit(request, pk):
     product = get_object_or_404(Product, pk=pk)
     return _product_form_view(request, product=product)
+
+
+@require_POST
+@_staff_permission("Otoosin.delete_product")
+def staff_product_delete(request, pk):
+    product = get_object_or_404(Product, pk=pk)
+    name = product.name
+    sku = product.sku
+    try:
+        product.delete()
+    except ProtectedError:
+        messages.error(
+            request,
+            f"{name} could not be deleted because other records still "
+            "reference it.",
+        )
+    else:
+        record_audit(
+            actor=request.user,
+            action="product_deleted",
+            target_type="Product",
+            target_id=pk,
+            summary=f"Product {name} ({sku}) was deleted.",
+        )
+        messages.success(request, f"{name} was deleted.")
+    return redirect("Otoosin:staff_products")
 
 
 @_staff_permission("Otoosin.change_category")

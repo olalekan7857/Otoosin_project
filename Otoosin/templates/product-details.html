@@ -7,7 +7,7 @@
 
 {% block extra_head %}
     <link rel="stylesheet" href="{% static 'assets/css/otoosin-shop.css' %}?v=8.0">
-    <link rel="stylesheet" href="{% static 'assets/css/otoosin-product-details.css' %}?v=1.2">
+    <link rel="stylesheet" href="{% static 'assets/css/otoosin-product-details.css' %}?v=1.7">
     {% if product %}<script type="application/ld+json" id="fd-pdp-jsonld">{{ product_jsonld_json|safe }}</script>{% endif %}
 {% endblock extra_head %}
 
@@ -63,24 +63,28 @@
                                 </div>
                                 <p class="fd-pdp-desc" id="fd-pdp-desc">{{ product.description }}</p>
 
-                                <span class="fd-pdp-field-label" id="fd-pdp-qty-label">{% if default_variant.unit_kind == 'kg' %}Quantity (kg){% else %}Quantity{% endif %}</span>
-                                <div class="fd-pdp-variants" id="fd-pdp-variants" aria-label="Choose a selling unit"></div>
+                                {% comment %} Hidden: the variant pills duplicated the quantity heading; the quantity block below shows only the editable amount. {% endcomment %}
                                 <div class="fd-pdp-buy-row">
-                                    <div class="fd-pdp-qty" role="group" aria-labelledby="fd-pdp-qty-label">
-                                        <button type="button" id="fd-pdp-dec" aria-label="Decrease quantity"><i class="fas fa-minus" aria-hidden="true"></i></button>
-                                        <span class="fd-qty-entry">
-                                            <span class="fd-qty-entry-row">
-                                                <span class="fd-pdp-entry-field">
-                                                    <span id="fd-pdp-qty" aria-live="polite">1</span>
-                                                    {% if default_variant.unit_kind == 'kg' %}<span class="fd-kg-hint" id="fd-pdp-kg-hint">Type exact kg</span>{% endif %}
+                                    <div class="fd-pdp-qty-block">
+                                        <span class="fd-pdp-field-label" id="fd-pdp-qty-label">{% if default_variant.unit_kind == 'kg' %}Quantity (kg){% else %}Quantity{% endif %}</span>
+                                        <div class="fd-pdp-qty" role="group" aria-labelledby="fd-pdp-qty-label">
+                                            <button type="button" id="fd-pdp-dec" aria-label="Decrease quantity"><i class="fas fa-minus" aria-hidden="true"></i></button>
+                                            <span class="fd-qty-entry">
+                                                <span class="fd-qty-entry-row">
+                                                    <span class="fd-pdp-entry-field">
+                                                        <span id="fd-pdp-qty" aria-live="polite">1</span>
+                                                        {% if default_variant.unit_kind == 'kg' %}<span class="fd-kg-hint" id="fd-pdp-kg-hint">Type exact kg</span>{% endif %}
+                                                    </span>
+                                                    {% if default_variant.unit_kind == 'kg' %}<span class="oto-pdp-qty-unit" id="fd-pdp-qty-unit" aria-hidden="true">kg</span>{% endif %}
                                                 </span>
-                                                {% if default_variant.unit_kind == 'kg' %}<span class="oto-pdp-qty-unit" id="fd-pdp-qty-unit" aria-hidden="true">kg</span>{% endif %}
                                             </span>
-                                        </span>
-                                        <button type="button" id="fd-pdp-inc" aria-label="Increase quantity"><i class="fas fa-plus" aria-hidden="true"></i></button>
+                                            <button type="button" id="fd-pdp-inc" aria-label="Increase quantity"><i class="fas fa-plus" aria-hidden="true"></i></button>
+                                        </div>
                                     </div>
-                                    <button type="button" class="vs-btn fd-pdp-add" id="fd-pdp-add"{% if product.availability_status == 'out' %} disabled aria-disabled="true"{% endif %}>{% if product.availability_status == 'out' %}Out of Stock{% else %}Add to Cart{% endif %}</button>
-                                    <button type="button" class="vs-btn fd-pdp-buy" id="fd-pdp-buy"{% if product.availability_status == 'out' %} disabled aria-disabled="true"{% endif %}>{% if product.availability_status == 'out' %}Out of Stock{% else %}Buy Now{% endif %}</button>
+                                    <div class="fd-pdp-actions">
+                                        <button type="button" class="vs-btn fd-pdp-add" id="fd-pdp-add"{% if product.availability_status == 'out' %} disabled aria-disabled="true"{% endif %}>{% if product.availability_status == 'out' %}Out of Stock{% else %}Add to Cart{% endif %}</button>
+                                        <button type="button" class="vs-btn fd-pdp-buy" id="fd-pdp-buy"{% if product.availability_status == 'out' %} disabled aria-disabled="true"{% endif %}>{% if product.availability_status == 'out' %}Out of Stock{% else %}Buy Now{% endif %}</button>
+                                    </div>
                                 </div>
                                 <p class="fd-pdp-total" aria-live="polite">Total&nbsp;<strong><span id="fd-pdp-total-amount">₦{{ default_variant.price|floatformat:0|intcomma }}</span></strong>&nbsp;<span id="fd-pdp-total-detail">&middot; 1 &times; ₦{{ default_variant.price|floatformat:0|intcomma }}</span></p>
 

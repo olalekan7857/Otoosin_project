@@ -571,6 +571,27 @@ class ProductAdminTests(TestCase):
         self.assertContains(response, 'name="images-0-image"')
         self.assertNotContains(response, 'name="images-1-image"')
 
+    def test_product_can_be_deleted_with_confirmation_post(self):
+        product = make_product(sku="DELETE-001")
+        response = self.client.post(
+            f"/staff/products/{product.pk}/delete/", follow=True
+        )
+        self.assertFalse(Product.objects.filter(pk=product.pk).exists())
+        self.assertContains(response, "was deleted")
+
+    def test_product_delete_only_accepts_post(self):
+        product = make_product(sku="DELETE-002")
+        response = self.client.get(f"/staff/products/{product.pk}/delete/")
+        self.assertEqual(response.status_code, 405)
+        self.assertTrue(Product.objects.filter(pk=product.pk).exists())
+
+    def test_product_list_offers_delete_confirmation(self):
+        make_product(sku="DELETE-003")
+        response = self.client.get("/staff/products/")
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "data-fd-delete")
+        self.assertContains(response, "Delete product?")
+
     def test_category_create_and_toggle(self):
         response = self.client.post(
             "/staff/categories/",

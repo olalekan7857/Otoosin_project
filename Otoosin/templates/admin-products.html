@@ -130,6 +130,13 @@
                     </p>
                     <div class="fd-prod-actions">
                         <a class="fd-prod-btn" href="{% url 'Otoosin:staff_product_edit' product.pk %}" aria-label="Edit {{ product.name }}"><i class="far fa-pen" aria-hidden="true"></i>Edit</a>
+                        <form method="post" action="{% url 'Otoosin:staff_product_delete' product.pk %}"
+                              data-fd-delete
+                              data-delete-title="Delete product?"
+                              data-delete-message="Delete '{{ product.name }}'? This cannot be undone.">
+                            {% csrf_token %}
+                            <button type="submit" class="fd-prod-btn is-danger" aria-label="Delete {{ product.name }}"><i class="far fa-trash-alt" aria-hidden="true"></i>Delete</button>
+                        </form>
                     </div>
                 </div>
             </li>
