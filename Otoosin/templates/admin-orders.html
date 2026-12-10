@@ -88,7 +88,7 @@
     {% if orders %}
     <p class="fd-table-scroll-note"><i class="fas fa-arrows-left-right" aria-hidden="true"></i>Scroll horizontally to see every order column.</p>
     <div class="fd-dash-table-scroll fd-prod-table-scroll fd-orders-table-scroll" role="region" aria-label="Order list table" tabindex="0">
-        <table class="fd-dash-table fd-prod-table fd-orders-table">
+        <table class="fd-dash-table fd-prod-table fd-orders-table fd-admin-table">
             <caption class="fd-dash-caption">Order list. Open an order for customer, item, fulfilment and payment details.</caption>
             <thead>
                 <tr>
@@ -96,7 +96,7 @@
                     <th scope="col">Customer</th>
                     <th scope="col">Items</th>
                     <th scope="col">Fulfilment</th>
-                    <th scope="col">Order total</th>
+                    <th scope="col" class="is-amount">Order total</th>
                     <th scope="col">Payment</th>
                     <th scope="col">Order status</th>
                     <th scope="col">Action</th>

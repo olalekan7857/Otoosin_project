@@ -60,9 +60,9 @@
     <h2 id="fd-order-items-title">Items</h2>
     <p class="fd-table-scroll-note"><i class="fas fa-arrows-left-right" aria-hidden="true"></i>Scroll horizontally to see every item column.</p>
     <div class="fd-dash-table-scroll fd-order-items-scroll" role="region" aria-label="Ordered items table" tabindex="0">
-        <table class="fd-dash-table fd-order-items-table">
+        <table class="fd-dash-table fd-order-items-table fd-admin-table">
             <caption class="fd-dash-caption">Every item as ordered, at the price and unit recorded at order time.</caption>
-            <thead><tr><th scope="col">Product</th><th scope="col">Selling option / SKU</th><th scope="col">Qty</th><th scope="col">Unit price</th><th scope="col">Line total</th></tr></thead>
+            <thead><tr><th scope="col">Product</th><th scope="col">Selling option / SKU</th><th scope="col">Qty</th><th scope="col" class="is-amount">Unit price</th><th scope="col" class="is-amount">Line total</th></tr></thead>
             <tbody>
                 {% for item in order.items.all %}
                 <tr>
@@ -83,15 +83,15 @@
     </div>
 </section>
 
-<div class="fd-order-grid">
-    <section class="fd-dash-section" aria-labelledby="fd-order-payment-title">
+<div class="fd-order-grid fd-order-ops-grid">
+    <section class="fd-dash-section fd-order-payment-panel" aria-labelledby="fd-order-payment-title">
         <h2 id="fd-order-payment-title">Payment</h2>
         {% if payment_attempts %}
         <p class="fd-table-scroll-note"><i class="fas fa-arrows-left-right" aria-hidden="true"></i>Scroll horizontally to see every payment column.</p>
         <div class="fd-dash-table-scroll">
-            <table class="fd-dash-table fd-stack-table fd-order-payments-table">
+            <table class="fd-dash-table fd-stack-table fd-order-payments-table fd-admin-table">
                 <caption class="fd-dash-caption">Payment attempts for this order. Payment is shown as confirmed only after it has been securely verified.</caption>
-                <thead><tr><th scope="col">Reference</th><th scope="col">Amount</th><th scope="col">Status</th><th scope="col">Created</th><th scope="col">Confirmed at</th></tr></thead>
+                <thead><tr><th scope="col">Reference</th><th scope="col" class="is-amount">Amount</th><th scope="col">Status</th><th scope="col">Created</th><th scope="col">Confirmed at</th></tr></thead>
                 <tbody>
                     {% for payment in payment_attempts %}
                     <tr>
@@ -116,7 +116,7 @@
         <p class="fd-dash-hint">Team members cannot mark a payment as confirmed, change its amount or edit historical order totals. Possible duplicate charges are recorded for investigation.</p>
     </section>
 
-    <section class="fd-dash-section" aria-labelledby="fd-order-status-title">
+    <section class="fd-dash-section fd-order-status-panel" aria-labelledby="fd-order-status-title">
         <h2 id="fd-order-status-title">Order status</h2>
         {% if can_change_status %}
         <form method="post" action="{% url 'Otoosin:staff_order_detail' order.reference %}">
@@ -148,7 +148,7 @@
     {% if status_events %}
     <p class="fd-table-scroll-note"><i class="fas fa-arrows-left-right" aria-hidden="true"></i>Scroll horizontally to see every history column.</p>
     <div class="fd-dash-table-scroll">
-        <table class="fd-dash-table fd-stack-table">
+        <table class="fd-dash-table fd-stack-table fd-admin-table">
             <caption class="fd-dash-caption">Audited order status history.</caption>
             <thead><tr><th scope="col">When</th><th scope="col">Change</th><th scope="col">Actor</th><th scope="col">Note</th></tr></thead>
             <tbody>
