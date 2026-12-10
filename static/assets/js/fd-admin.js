@@ -176,23 +176,89 @@
 
   function wirePasswordToggle() {
     var toggle = document.getElementById("fd-admin-pass-toggle");
-    var input = document.getElementById("fd-admin-password");
-    if (!toggle || !input) {
+    if (!toggle) {
       return;
     }
-    toggle.addEventListener("click", function () {
-      var show = input.type === "password";
-      input.type = show ? "text" : "password";
-      toggle.setAttribute("aria-pressed", show ? "true" : "false");
+    /* The password field is rendered by Django, so its id is "id_password"
+       (not the legacy "fd-admin-password"). Resolve the input from the
+       closest wrapper first, then fall back to known ids, so the toggle
+       works no matter what id the form widget uses. */
+    var wrap = toggle.closest ? toggle.closest(".fd-admin-pass-wrap") : null;
+    var input =
+      (wrap && wrap.querySelector('input[type="password"], input[type="text"]')) ||
+      document.getElementById("fd-admin-password") ||
+      document.getElementById("id_password") ||
+      (toggle.previousElementSibling &&
+      toggle.previousElementSibling.tagName === "INPUT"
+        ? toggle.previousElementSibling
+        : null);
+    if (!input) {
+      return;
+    }
+    if (toggle.getAttribute("data-pass-wired") === "true") {
+      return;
+    }
+    toggle.setAttribute("data-pass-wired", "true");
+
+    function setVisibility(show) {
+      /* Read the live type attribute: some browsers/password managers mutate
+         it after autofill, so "input.type" can disagree with the DOM attr. */
+      var current = input.getAttribute("type") || "password";
+      var willShow = typeof show === "boolean" ? show : current === "password";
+      var nextType = willShow ? "text" : "password";
+      if (current !== nextType) {
+        input.setAttribute("type", nextType);
+      }
+      toggle.setAttribute("aria-pressed", willShow ? "true" : "false");
       toggle.setAttribute(
         "aria-label",
-        show ? "Hide password" : "Show password"
+        willShow ? "Hide password" : "Show password"
       );
       var icon = toggle.querySelector("i");
       if (icon) {
-        icon.className = show ? "far fa-eye-slash" : "far fa-eye";
+        icon.className = willShow ? "far fa-eye-slash" : "far fa-eye";
       }
-      input.focus();
+      try {
+        input.focus({ preventScroll: true });
+      } catch (e) {
+        input.focus();
+      }
+    }
+
+    var lastActivate = 0;
+    function onActivate(event) {
+      if (event) {
+        event.preventDefault();
+        event.stopPropagation();
+      }
+      /* pointerdown/touchstart and click can both fire for one tap: ignore
+         the duplicate so the state toggles exactly once. */
+      var now = Date.now();
+      if (now - lastActivate < 400) {
+        return;
+      }
+      lastActivate = now;
+      var current = input.getAttribute("type") || "password";
+      setVisibility(current === "password");
+    }
+
+    /* pointerdown / touchstart fire before a browser (or password manager)
+       can swallow the click on touch devices; click remains as fallback. */
+    if (window.PointerEvent) {
+      toggle.addEventListener("pointerdown", onActivate, { passive: false });
+    } else {
+      toggle.addEventListener("touchstart", onActivate, { passive: false });
+    }
+    toggle.addEventListener("click", onActivate);
+
+    /* Keep the button state in sync if the field type changes externally. */
+    input.addEventListener("input", function () {
+      var visible = (input.getAttribute("type") || "password") === "text";
+      toggle.setAttribute("aria-pressed", visible ? "true" : "false");
+      toggle.setAttribute(
+        "aria-label",
+        visible ? "Hide password" : "Show password"
+      );
     });
   }
 
